@@ -1,10 +1,10 @@
-from flask import Flask
+from fastapi import FastAPI
+from app.api.router import api_router
 
-app = Flask(__name__)
+app = FastAPI()
 
-@app.route('/')
-def home():
-    return "Backend server is running!"
+app.include_router(api_router)
 
-if __name__ == '__main__':
-    app.run(debug=True)
+@app.get("/")
+def root():
+    return {"message": "Coffee House API is running!"}

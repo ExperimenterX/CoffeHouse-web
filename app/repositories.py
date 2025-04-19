@@ -1,0 +1,1 @@
+# Combined repository logic for all entities
