@@ -1,1 +1,0 @@
-# Combined schemas for all entities

@@ -1,6 +1,7 @@
 uvicorn[standard]
-sqlalchemy
-asyncpg
 fastapi>=0.103.0
+sqlalchemy>=2.0
+asyncpg
 pydantic>=2.0
+pydantic-settings
 python-dotenv
