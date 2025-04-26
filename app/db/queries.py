@@ -1,6 +1,6 @@
 # from dbclient import db_client
 import re
-from app.db.models.models import MenuItem, Employee
+from app.db.models.models import MenuItem, Employee, Barista, Manager, CustomerOrder, InventoryItem, Promotion, PromoWindow, PromotedMenuItems, Recipe, RecipeSteps
 from app.db.dbclient import get_db
 
 def fetch_menu_items():
@@ -15,7 +15,7 @@ def fetch_menu_items():
         print(f"Error fetching menu items in query: {e}")
         return None
 
-def add_employee(employee_data, is_manager=False):
+def add_employee(employee_data):
     """
     Add a new employee to the database.
     """
@@ -42,13 +42,56 @@ def add_employee(employee_data, is_manager=False):
 
     try:
         db = next(get_db())
+
+        # Add the employee to the employee table
         new_employee = Employee(**employee_data)
         db.add(new_employee)
-        # add employee to barista table; also manager if manager
+
+        # Add employee to the barista table
+        new_barista = Barista(ssn=employee_data['ssn'])
+        db.add(new_barista)
+
         db.commit()
         return new_employee
     except Exception as e:
         print(f"Error adding employee in query: {e}")
+        return None
+
+def add_manager(ssn, ownership):
+    """
+    Add a new manager to the database.
+    """
+    # validate ssn format
+    if not isinstance('ssn', str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', 'ssn'):
+        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+    # ownership should be a float between 0 and 100
+    if not isinstance(ownership, (int, float)) or not (0 <= ownership <= 100):
+        raise ValueError("Invalid ownership percentage. Must be between 0 and 100")
+
+    try:
+        db = next(get_db())
+
+        # get existing managers
+        existing_manager = db.query(Manager).all()
+        num_existing_managers = len(existing_manager)
+
+        # add new manager
+        new_manager = Manager(ssn=ssn, ownership=ownership)
+        db.add(new_manager)
+
+        # adjust ownership of existing managers
+        if num_existing_managers > 0:
+            adjustment = ownership / num_existing_managers
+            for manager in existing_manager:
+                manager.ownership -= adjustment
+                if manager.ownership < 0:
+                    manager.ownership = 0.0
+
+        db.commit()
+        return new_manager
+    except Exception as e:
+        print(f"Error adding manager in query: {e}")
         return None
 
 # managers
