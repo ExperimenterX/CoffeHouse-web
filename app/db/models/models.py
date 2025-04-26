@@ -2,9 +2,10 @@ from sqlalchemy import (
     # Table organization
     Column, ForeignKey, CheckConstraint, PrimaryKeyConstraint, 
     # Data types
-    String, Float, Integer, DateTime, Enum, Numeric, Time, Text, TIMESTAMP, func
+    String, Float, Integer, DateTime, Enum, Numeric, Time, Text, TIMESTAMP
     )
 from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.sql import func
 import enum
 
 Base = declarative_base()
@@ -162,3 +163,26 @@ class Restocks(Base):
     inventory_name = Column(String(100), ForeignKey('inventory.name'), primary_key=True)
     refill_id = Column(Integer, ForeignKey('refill.refill_id'), primary_key=True)
     refill_quant = Column(Integer, nullable=True)
+
+class Transactions(Base):
+    __tablename__ = "transactions"
+
+    trans_id = Column(Integer, primary_key=True, autoincrement=True)
+    timestamp = Column(TIMESTAMP, server_default=func.current_timestamp(), nullable=False)
+    type = Column(String(20), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("type IN ('refill', 'order')", name="check_transaction_type")
+    )
+
+class OrderUpdate(Base):
+    __tablename__ = "order_update"
+
+    trans_id = Column(Integer, ForeignKey('transactions.trans_id'), primary_key=True)
+    order_id = Column(Integer, ForeignKey('orders.id'), nullable=False)
+
+class RefillUpdate(Base):
+    __tablename__ = "refill_update"
+
+    trans_id = Column(Integer, ForeignKey('transactions.trans_id'), primary_key=True)
+    refill_id = Column(Integer, ForeignKey('refill.refill_id'), nullable=False)
