@@ -170,6 +170,7 @@ class Transactions(Base):
     trans_id = Column(Integer, primary_key=True, autoincrement=True)
     timestamp = Column(TIMESTAMP, server_default=func.current_timestamp(), nullable=False)
     type = Column(String(20), nullable=False)
+    balance = Column(Numeric(7, 2), nullable=True)
 
     __table_args__ = (
         CheckConstraint("type IN ('refill', 'order')", name="check_transaction_type")
