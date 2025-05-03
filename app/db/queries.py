@@ -1,6 +1,6 @@
 # from dbclient import db_client
 import re
-from app.db.models.models import MenuItem, Employee, Barista, Manager, Day, Inventory, Transactions, RecipeIngredients
+from app.db.models.models import MenuItem, Employee, Barista, Manager, Day, Inventory, Transactions, RecipeIngredients, Order, Refill
 from app.db.dbclient import get_db
 
 ##################################################
@@ -32,11 +32,12 @@ def fetch_menu_items():
 # Also adds employee to the barista table.
 #
 # Parameter:
-#   employee_data should be a dictionary containing 
-#       employee details
+#   employee_data should be a dictionary 
+#       containing employee details
 #       e.g., {ssn, name, email, salary}
 #
-# Returns the new employee object if added successfully.
+# Returns the new employee object 
+#   if added successfully.
 # Returns None if there was an error in the query.
 ##################################################
 
@@ -120,13 +121,16 @@ def fetch_managers():
 # add_manager(ssn)
 #
 # Adds a new manager to the database.
-# Also adjusts the ownership of all managers to be equal.
-# If there are no managers, ownership is set to 0.
+# Also adjusts the ownership of all managers 
+# to be equal. If there are no managers, 
+# ownership is set to 0.
 #
 # Parameter:
-#   ssn should be a string in the format XXX-XX-XXXX.
+#   ssn should be a string in 
+#       the format XXX-XX-XXXX.
 #
-# Returns the new manager object if added successfully.
+# Returns the new manager object if 
+#         added successfully.
 # Returns None if there was an error in the query.
 ##################################################
 
@@ -164,14 +168,18 @@ def add_manager(ssn):
 #
 # Deletes an employee from the database.
 # Cascades delete from barista and manager tables.
-# Also adjusts the ownership of all managers to be equal.
-# If there are no managers, ownership is set to 0.
+# Also adjusts the ownership of all managers 
+# to be equal. If there are no managers, 
+# ownership is set to 0.
 #
 # Parameter:
-#   ssn should be a string in the format XXX-XX-XXXX.
+#   ssn should be a string in 
+#       the format XXX-XX-XXXX.
 #
-# Returns True if the employee was deleted successfully.
-# Returns False if there was an error in the query.
+# Returns True if the employee was 
+#              deleted successfully.
+# Returns False if there was an error 
+#               in the query.
 ##################################################
 def delete_employee(ssn):
     """
@@ -206,11 +214,19 @@ def delete_employee(ssn):
 # Schedules barista shifts in the database.
 #
 # Parameters:
-#   ssn should be a string in the format XXX-XX-XXXX.
-#   start_time should be a string in the format HH:MM:SS.
-#   end_time should be a string in the format HH:MM:SS.
-#   days should be a list of strings representing the days of the week. 
+#   ssn should be a string in the 
+#       format XXX-XX-XXXX.
+#   start_time should be a string in the 
+#              format HH:MM:SS.
+#   end_time should be a string in the 
+#            format HH:MM:SS.
+#   days should be a list of strings representing 
+#        the days of the week. 
 # 
+# Returns:
+#    - True if the shifts were 
+#           scheduled successfully.
+#    - False if there was an error in the query.
 ##################################################    
 def schedule_barista_shifts(ssn, start_time=None, end_time=None, days=None):
     """
@@ -256,12 +272,15 @@ def schedule_barista_shifts(ssn, start_time=None, end_time=None, days=None):
 # Changes employee information in the database.
 #
 # Parameters:
-#   ssn should be a string in the format XXX-XX-XXXX.
+#   ssn should be a string in the 
+#       format XXX-XX-XXXX.
 #   name should be a string.
-#   email should be a string in the format name@website.com
+#   email should be a string in the 
+#         format name@website.com
 #   salary should be a float or int.
 # 
-# Returns True if the employee information was changed successfully.
+# Returns True if the employee information 
+#              was changed successfully.
 # Returns False if there was an error in the query.
 ################################################## 
 def change_employee_info(ssn, name=None, email=None, salary=None):
@@ -303,17 +322,20 @@ def change_employee_info(ssn, name=None, email=None, salary=None):
 #
 # Orders inventory items from the database.
 # Reduces the coffee shop balance by the total price.
-# Also ensures the coffee shop has enough balance to complete the order.
-# Adds the number of items to the inventory.
+# Also ensures the coffee shop has enough balance 
+# to complete the order. Adds the number of items
+# to the inventory.
 #
 # Parameters:
 #   item_id should be a string.
 #   quantity should be an int.
 #   total_price should be a float or int.
 #
-# Returns True if the inventory items were ordered successfully.
+# Returns True if the inventory items 
+#              were ordered successfully.
 # Returns False if there was an error in the query.
 ##################################################
+
 def order_inventory_items(item_id, quantity, total_price):
     """
     Order inventory items from the database.
@@ -360,15 +382,21 @@ def order_inventory_items(item_id, quantity, total_price):
 # Also checks if the item already exists in the database.
 #
 # Parameters:
-#   item_name should be a string and cannot be empty or null.
+#   item_name should be a string and cannot 
+#       be empty or null.
 #   unit should be a string and cannot be null.
-#   price should be a float or int and must be greater than 0.
-#   initial_stock should be a non-negative int and defaults to 0.
+#   price should be a float or int and must be 
+#       greater than 0.
+#   initial_stock should be a non-negative int 
+#       and defaults to 0.
 #
 # Returns: True if the item was added successfully.
 #          False if there was an error in the query.
 ##################################################
 def add_inventory_item(item_name, unit, price, initial_stock=0):
+    """
+    Add a new inventory item to the database.
+    """
     # Validate item_name
     if not item_name or not isinstance(item_name, str):
         raise ValueError("Invalid item name. Item name cannot be null or empty.")
@@ -416,7 +444,8 @@ def add_inventory_item(item_name, unit, price, initial_stock=0):
 # Delete an inventory item from the database.
 # 
 # Parameters:
-#    - item_name: The name of the inventory item to delete.
+#    - item_name: The name of the inventory item 
+#                 to delete.
 # 
 # Returns:
 #    - True if the item was deleted successfully.
@@ -457,12 +486,254 @@ def delete_inventory_item(item_name):
         print(f"Error deleting inventory item in query: {e}")
         return False
 
-# managers
-    # accounting reports
-        # sales report
-        # inventory report
-        # balance report
+##################################################
+# ACCOUNTING REPORTS
+##################################################
 
+##################################################
+# Generate a sales report for a given date range.
+# The report can be either detailed (verbose) 
+# or simple.
+#
+# Parameters:
+#    - start_date: The start date of the report 
+#                  (format: YYYY-MM-DD).
+#    - end_date: The end date of the report 
+#                (format: YYYY-MM-DD).
+#    - is_verbose: 
+#           - If True, returns a detailed list 
+#             of transactions.
+#           - If False, returns the total revenue.
+#
+# Returns:
+#    - A list of transactions (verbose) or the 
+#      total revenue (simple).
+#    - An empty list (verbose) or 0 (simple) if 
+#      no transactions are found.
+##################################################
+def sales_report(start_date, end_date, is_verbose=True):
+    """
+    Generate a sales report for a given date range.
+    """
+    # Validate date formats
+    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+    if not re.match(date_pattern, start_date):
+        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+    if not re.match(date_pattern, end_date):
+        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+    # Validate date range
+    if start_date > end_date:
+        raise ValueError("start_date must be less than or equal to end_date.")
+
+    # Validate is_verbose
+    if not isinstance(is_verbose, bool):
+        raise ValueError("is_verbose must be a boolean.")
+
+    try:
+        db = next(get_db())
+
+        # Query transactions within the date range
+        sales = db.query(Order).filter(
+            Order.timestamp >= start_date,
+            Order.timestamp <= end_date
+        ).all()
+
+        if not sales:
+            return [] if is_verbose else 0
+
+        if is_verbose:
+            # Return a detailed list of transactions
+            return [
+                {
+                    "id": sales.id,
+                    "timestamp": sales.timestamp,
+                    "total_amt": sales.total_amt,
+                    "payment_method": sales.payment_method,
+                    "prepared_by": sales.prepared_by
+                }
+                for sale in sales
+            ]
+        else:
+            # Return the total revenue
+            return sum(sale.total_amt for sale in sales)
+    except Exception as e:
+        print(f"Error generating sales report in query: {e}")
+        return [] if is_verbose else 0
+
+##################################################
+# Generate an report of restock orders for a given date range.
+# The report can be either detailed (verbose)
+# or simple.
+#
+# Parameters:
+#    - start_date: The start date of the report
+#                  (format: YYYY-MM-DD).
+#    - end_date: The end date of the report
+#                (format: YYYY-MM-DD).
+#    - is_verbose:
+#           - If True, returns a detailed list
+#             of transactions.
+#           - If False, returns the total amount
+#             spent on restock orders at end 
+#             of date range.
+#
+##################################################
+def restocks_report(start_date, end_date, is_verbose=True):
+    """
+    Generate a report of restock orders for a given date range.
+    """
+    # Validate date formats
+    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+    if not re.match(date_pattern, start_date):
+        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+    if not re.match(date_pattern, end_date):
+        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+    # Validate date range
+    if start_date > end_date:
+        raise ValueError("start_date must be less than or equal to end_date.")
+
+    # Validate is_verbose
+    if not isinstance(is_verbose, bool):
+        raise ValueError("is_verbose must be a boolean.")
+
+    try:
+        db = next(get_db())
+
+        # Query transactions within the date range
+        restocks = db.query(Refill).filter(
+            Refill.timestamp >= start_date,
+            Refill.timestamp <= end_date
+        ).all()
+
+        if not restocks:
+            return [] if is_verbose else 0
+
+        if is_verbose:
+            # Return a detailed list of transactions
+            return [
+                {
+                    "id": restocks.id,
+                    "timestamp": restocks.timestamp,
+                    "total_amt": restocks.total_amt,
+                    "prepared_by": restocks.placed_by
+                }
+                for restock in restocks
+            ]
+        else:
+            # Return the total revenue
+            return sum(restocks.total_amt for restock in restocks)
+    except Exception as e:
+        print(f"Error generating sales report in query: {e}")
+        return [] if is_verbose else 0
+
+##################################################
+# Generate a balance report for a given date range.
+#
+# Parameters:
+#    - start_date: The start date of the report 
+#                  (format: YYYY-MM-DD).
+#    - end_date: The end date of the report 
+#                (format: YYYY-MM-DD).
+#    - is_verbose: 
+#       - If True, returns a combined detailed 
+#         list of sales and restocks.
+#       - If False, returns the total balance at 
+#         the end of the date range.
+#
+# Returns:
+#    - A combined detailed list of sales and 
+#      refills (verbose).
+#    - The total balance at the end of the 
+#      date range (simple).
+#    - An empty list (verbose) or 0 (simple) 
+#      if no data is found in the given date range.
+##################################################
+
+def balance_report(start_date, end_date, is_verbose=True):
+    """
+    Generate a balance report for a given date range.
+    """
+    # Validate date formats
+    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+    if not re.match(date_pattern, start_date):
+        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+    if not re.match(date_pattern, end_date):
+        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+    # Validate date range
+    if start_date > end_date:
+        raise ValueError("start_date must be less than or equal to end_date.")
+
+    # Validate is_verbose
+    if not isinstance(is_verbose, bool):
+        raise ValueError("is_verbose must be a boolean.")
+
+    try:
+        db = next(get_db())
+
+        if is_verbose:
+            # Fetch sales report
+            sales = db.query(
+                Order.id.label("id"),
+                Order.timestamp.label("timestamp"),
+                Order.total_amt.label("total_amt"),
+                Transactions.balance.label("balance")
+            ).join(
+                Transactions, 
+                (Order.timestamp == Transactions.timestamp) & (Transactions.type == "order")
+            ).filter(
+                Order.timestamp >= start_date,
+                Order.timestamp <= end_date
+            ).all()
+
+            # Fetch restocks report
+            restocks = db.query(
+                Refill.id.label("id"),
+                Refill.timestamp.label("timestamp"),
+                Refill.total_amt.label("total_amt"),
+                Transactions.balance.label("balance")
+            ).join(
+                Transactions, 
+                (Refill.timestamp == Transactions.timestamp) & (Transactions.type == "refill")
+            ).filter(
+                Refill.timestamp >= start_date,
+                Refill.timestamp <= end_date
+            ).all()
+
+            # Combine sales and restocks into a single detailed list
+            combined_report = [
+                { "type:": "sale",
+                  "id": sale.id,
+                  "timestamp": sale.timestamp,
+                  "total_amt": sale.total_amt,
+                  "balance": sale.balance }
+                for sale in sales
+            ] + [
+                { "type:": "refill",
+                  "id": restock.id,
+                  "timestamp": restock.timestamp,
+                  "total_amt": restock.total_amt,
+                  "balance": restock.balance }
+                for restock in restocks
+            ]
+
+            # Sort the combined report by timestamp in descending order
+            combined_report.sort(key=lambda x: x["timestamp"], reverse=True)
+
+            return combined_report
+        else:
+            # Fetch the total balance at the end of the date range
+            balance = db.query(Transactions).filter(
+                Transactions.timestamp <= end_date
+            ).order_by(Transactions.timestamp.desc()).first()
+
+            return balance.balance if balance else 0
+    except Exception as e:
+        print(f"Error generating balance report in query: {e}")
+        return [] if is_verbose else 0
+    
 
 # fetch baristas
 # reduce inventory for each order
