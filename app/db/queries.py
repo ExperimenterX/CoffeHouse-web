@@ -16,7 +16,6 @@ from sqlalchemy import func
 # Returns all menu items from the database.
 # Returns None if there is an error in the query.
 ##################################################
-
 def fetch_menu_items():
     """
     Fetch menu items from the database for a given menu ID.
@@ -47,42 +46,35 @@ def fetch_menu_items():
 #   if added successfully.
 # Returns None if there was an error in the query.
 ##################################################
-
 def add_employee(employee_data):
     """
     Add a new employee to the database.
     """
-    # employee_data should be a dictionary containing employee details
-    # e.g., {ssn, name, email, salary}
-    required_fields = ['ssn', 'name', 'email', 'salary']
-
-    # check if all required fields are present
-    for field in required_fields:
-        if field not in employee_data:
-            raise ValueError(f"Missing required field: {field}")
-    
-    # validate ssn format
-    if not isinstance(employee_data['ssn'], str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', employee_data['ssn']):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
-    # validate email format
-    if not isinstance(employee_data['email'], str) or not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', employee_data['email']):
-        raise ValueError("Invalid email format")
-
-    #validate salary format
-    if not isinstance(employee_data['salary'], (int, float)) or employee_data['salary'] < 0:
-        raise ValueError("Invalid salary format. Salary must be a positive number")
-
     try:
         db = next(get_db())
 
         # Add the employee to the employee table
-        new_employee = Employee(**employee_data)
+        employee_table = {
+            'ssn': employee_data['ssn'],
+            'name': employee_data['name'],
+            'email': employee_data['email'],
+            'salary': employee_data['salary']
+        }
+        new_employee = Employee(**employee_table)
         db.add(new_employee)
 
+        barista_table = {
+            'ssn': employee_data['ssn'],
+            'start_time': employee_data['start_time'],
+            'end_time': employee_data['end_time']
+        }
         # Add employee to the barista table
-        new_barista = Barista(ssn=employee_data['ssn'])
+        new_barista = Barista(**barista_table)
         db.add(new_barista)
+
+        for day in employee_data['days_working']:
+            new_day = Day(barista_ssn=employee_data['ssn'], day=day)
+            db.add(new_day)
 
         db.commit()
         return new_employee
@@ -90,6 +82,96 @@ def add_employee(employee_data):
         print(f"Error adding employee in query: {e}")
         return None
 
+##################################################
+# fetch_managers()
+# 
+# Returns a list of all managers from
+# the database.
+# Returns None if there is an error in the query.
+##################################################    
+def fetch_managers():
+    """
+    Fetch managers from the database.
+    """
+    try:
+        db = next(get_db())
+        # query = db.query(Manager).all()
+        result = db.query(
+            Employee.name,
+            Employee.ssn,
+            Manager.ownership
+        ).join(Manager, Employee.ssn == Manager.ssn).all()
+        return result
+    except Exception as e:
+        print(f"Error fetching managers in query: {e}")
+        return None
+
+##################################################
+# add_manager(ssn)
+#
+# Adds a new manager to the database.
+#
+# Parameter:
+#   ssn should be a string in 
+#       the format XXX-XX-XXXX.
+#
+# Returns the new manager object if 
+#         added successfully.
+# Returns None if there was an error in the query.
+##################################################
+def add_manager(ssn):
+    """
+    Add a new manager to the database.
+    """
+    try:
+        db = next(get_db())
+
+        # add new manager
+        new_manager = Manager(ssn=ssn)
+        db.add(new_manager)
+
+        db.commit()
+        return new_manager
+    except Exception as e:
+        print(f"Error adding manager in query: {e}")
+        return None
+
+###################################################
+# update_manager_ownership(ownership)
+#
+# Updates the ownership percentage of all managers 
+# in the database to be equal.
+#
+# Parameter:
+#   ownership should be a float or int.
+#
+# Returns True if the ownership was 
+#   updated successfully.
+# Returns False if there was an error 
+#   in the query.
+###################################################
+def update_manager_ownership(ownership):
+    """
+    Update manager ownership in the database.
+    """
+    try:
+        db = next(get_db())
+
+        managers = db.query(Manager).all()
+        for manager in managers:
+            manager.ownership = ownership
+
+        db.commit()
+    except Exception as e:
+        print(f"Error updating manager ownership in query: {e}")
+
+##################################################
+# fetch_baristas()
+#
+# Returns a list of all baristas from
+# the database.
+# Returns None if there is an error in the query.
+##################################################
 def fetch_baristas():
     """
     Fetch baristas from the database.
@@ -107,77 +189,36 @@ def fetch_baristas():
     except Exception as e:
         print(f"Error fetching baristas in query: {e}")
         return None    
-    
-def fetch_managers():
-    """
-    Fetch managers from the database.
-    """
-    try:
-        db = next(get_db())
-        # query = db.query(Manager).all()
-        result = db.query(
-            Employee.name,
-            Employee.ssn,
-            Manager.ownership
-        ).join(Manager, Employee.ssn == Manager.ssn).all()
-        return result
-    except Exception as e:
-        print(f"Error fetching managers in query: {e}")
-        return None       
-##################################################
-# add_manager(ssn)
-#
-# Adds a new manager to the database.
-# Also adjusts the ownership of all managers 
-# to be equal. If there are no managers, 
-# ownership is set to 0.
-#
-# Parameter:
-#   ssn should be a string in 
-#       the format XXX-XX-XXXX.
-#
-# Returns the new manager object if 
-#         added successfully.
-# Returns None if there was an error in the query.
-##################################################
 
-def add_manager(ssn):
+
+
+def fetch_one_manager(ssn):
     """
-    Add a new manager to the database.
+    Fetch a single manager from the database.
     """
     # validate ssn format
-    if not isinstance('ssn', str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', 'ssn'):
+    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
         raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
 
     try:
         db = next(get_db())
-
-        # add new manager
-        new_manager = Manager(ssn=ssn)
-        db.add(new_manager)
-
-        # adjust ownership of managers
-        # equal ownership among all managers
-        # if no managers, ownership is 0
-        managers = db.query(Manager).all()
-        ownership = 100 / len(managers) if managers else 0
-        for manager in managers:
-            manager.ownership = ownership
-
-        db.commit()
-        return new_manager
+        # query = db.query(Manager).filter(Manager.ssn == ssn).first()
+        result = db.query(
+            Employee.name,
+            Employee.ssn,
+            Manager.ownership
+        ).join(Manager, Employee.ssn == Manager.ssn).filter(Manager.ssn == ssn).first()
+        return result
     except Exception as e:
-        print(f"Error adding manager in query: {e}")
+        print(f"Error fetching manager in query: {e}")
         return None
+
 
 ##################################################
 # delete_employee(ssn)
 #
 # Deletes an employee from the database.
 # Cascades delete from barista and manager tables.
-# Also adjusts the ownership of all managers 
-# to be equal. If there are no managers, 
-# ownership is set to 0.
 #
 # Parameter:
 #   ssn should be a string in 
@@ -202,12 +243,6 @@ def delete_employee(ssn):
         # delete employee from employee table
         # will cascade delete from barista and manager tables due to foreign key constraints
         db.query(Employee).filter(Employee.ssn == ssn).delete()
-
-        # ensure total manager ownership is 100%
-        managers = db.query(Manager).all()
-        ownership = 100 / len(managers) if managers else 0
-        for manager in managers:
-            manager.ownership = ownership
 
         db.commit()
         return True
