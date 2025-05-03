@@ -1,6 +1,6 @@
 # from dbclient import db_client
 import re
-from app.db.models.models import MenuItem, Employee, Barista, Manager, Day, Inventory, Transactions
+from app.db.models.models import MenuItem, Employee, Barista, Manager, Day, Inventory, Transactions, RecipeIngredients
 from app.db.dbclient import get_db
 
 ##################################################
@@ -353,16 +353,111 @@ def order_inventory_items(item_id, quantity, total_price):
         print(f"Error ordering inventory items in query: {e}")
         return False
 
-# add new inventory item
+##################################################
+# add_inventory_item(item_name, unit, price, initial_stock=0)
+#
+# Adds a new inventory item to the database.
+# Also checks if the item already exists in the database.
+#
+# Parameters:
+#   item_name should be a string and cannot be empty or null.
+#   unit should be a string and cannot be null.
+#   price should be a float or int and must be greater than 0.
+#   initial_stock should be a non-negative int and defaults to 0.
+#
+# Returns: True if the item was added successfully.
+#          False if there was an error in the query.
+##################################################
+def add_inventory_item(item_name, unit, price, initial_stock=0):
+    # Validate item_name
+    if not item_name or not isinstance(item_name, str):
+        raise ValueError("Invalid item name. Item name cannot be null or empty.")
 
-# delete inventory item
+    # Validate unit
+    if not unit or not isinstance(unit, str):
+        raise ValueError("Invalid unit. Unit cannot be null.")
+
+    # Validate price
+    if not isinstance(price, (int, float)) or price <= 0:
+        raise ValueError("Invalid price. Price must be a number greater than 0.")
+
+    # Validate initial_stock
+    if not isinstance(initial_stock, int) or initial_stock < 0:
+        raise ValueError("Invalid initial stock. Initial stock must be a non-negative integer.")
+
+    try:
+        db = next(get_db())
+
+        # Check if the item already exists in the database
+        existing_item = db.query(Inventory).filter(Inventory.name == item_name).first()
+        if existing_item:
+            raise ValueError(f"Inventory item '{item_name}' already exists in the database.\n" + 
+                             "Database record for this item:\n" +
+                             f"Name: {existing_item.name}, Unit: {existing_item.unit}, Price: {existing_item.price}, Stock Quantity: {existing_item.stock_quantity}")
+
+        # Add the new inventory item
+        new_item = Inventory(
+            name=item_name,
+            unit=unit,
+            price=price,
+            stock_quantity=initial_stock
+        )
+        db.add(new_item)
+
+        # Commit the changes
+        db.commit()
+        return True
+    except Exception as e:
+        print(f"Error adding inventory item in query: {e}")
+        return False
+
+##################################################
+# delete_inventory_item(item_name)
+# Delete an inventory item from the database.
+# 
+# Parameters:
+#    - item_name: The name of the inventory item to delete.
+# 
+# Returns:
+#    - True if the item was deleted successfully.
+#    - False if there was an error in the query.
+##################################################
+def delete_inventory_item(item_name):
+    """
+    Delete an inventory item from the database.
+    """
+    # Validate item_name
+    if not item_name or not isinstance(item_name, str):
+        raise ValueError("Invalid item name. Item name cannot be null or empty.")
+
+    try:
+        db = next(get_db())
+
+        # Check if the item exists in the database
+        inventory_item = db.query(Inventory).filter(Inventory.name == item_name).first()
+        if not inventory_item:
+            raise ValueError(f"Inventory item '{item_name}' does not exist in the database.")
+
+        # Check if the item is used in any recipes
+        recipe_usage = db.query(RecipeIngredients).filter(RecipeIngredients.inventory_name == item_name).first()
+        if recipe_usage:
+            raise ValueError(f"Inventory item '{item_name}' is currently used in a recipe and cannot be deleted.")
+
+        # Check if the stock quantity is 0
+        if inventory_item.stock_quantity > 0:
+            raise ValueError(f"Inventory item '{item_name}' still has stock remaining and cannot be deleted.")
+
+        # Delete the inventory item
+        db.delete(inventory_item)
+
+        # Commit the changes
+        db.commit()
+        return True
+    except Exception as e:
+        print(f"Error deleting inventory item in query: {e}")
+        return False
+
 # managers
-    # managing inventory
-        # order inventory items
-            # reduce coffee shop balance
-            # add number of items to inventory
-        # add new inventory item
-        # delete inventory item
     # accounting reports
         # sales report
         # inventory report
