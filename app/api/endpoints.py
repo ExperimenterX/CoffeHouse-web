@@ -32,10 +32,9 @@ async def hire_employee_in_db(employee_data: BaristaOut):
     return hire_employee(employee_data)
 
 @router.post("/refill")
-async def refill_db():
-    return refill()
+async def refill_db(manager_ssn: str, refill_data: list[InventoryOut]):
+    return refill(manager_ssn, refill_data)
 
 # @router.delete("/baristas/{barista_id}")
 # async def delete_barista(barista_id: int):
 #     return delete_barista_by_id(barista_id)
-

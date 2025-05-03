@@ -3,7 +3,7 @@ from app.db.queries import (
     fetch_menu_items, fetch_baristas, fetch_managers, 
     add_manager, update_manager_ownership, delete_employee,
     add_employee, schedule_barista_shifts, change_employee_info,
-    fetch_inventory)
+    fetch_inventory, fetch_inventory_item, order_inventory_items)
 import re
 # from app.db import dbclient
 
@@ -24,8 +24,12 @@ def get_menu_items():
     except Exception as e:
         print(f"Error fetching menu items: {e}")
         return None
-
+##################################################
 # get_inventory()
+#
+# Returns a list of all inventory items from
+# the database.
+##################################################
 def get_inventory():
     """
     Fetch inventory from the database.
@@ -287,6 +291,63 @@ def update_employee_info(ssn, name=None, email=None, salary=None):
 ##################################################
 # INVENTORY MANAGEMENT FUNCTIONS
 ##################################################
+
+# refill()
+def refill(manager_ssn, items):
+    """
+    Refill an inventory item.
+    """
+    # validate manager_ssn format
+    if not isinstance(manager_ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', manager_ssn):
+        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+    # validate items format
+    if not isinstance(items, list) or not all(
+        isinstance(item, dict) and 'item_id' in item and 'quantity' in item for item in items
+    ):
+        raise ValueError("Invalid items format. Expected a list of item IDs and quantities.")
+
+    for item_id in items:
+        if not isinstance(item_id, str):
+            raise ValueError("Invalid item_id format. Expected a string.")
+    for quantity in items:
+        if not isinstance(quantity, int) or quantity <= 0:
+            raise ValueError("Invalid quantity format. Expected a positive integer")
+
+    try:
+        total_price = 0
+        for item in items:
+            item_id = item['item_id']
+            quantity = item['quantity']
+            # Fetch the price of the item from the database
+            item_data = fetch_inventory_item(item_id)
+            if not item_data:
+                raise ValueError(f"Item with ID {item_id} not found in inventory")
+            price = item_data['price']
+            total_price += price * quantity
+
+        result = order_inventory_items(manager_ssn, items, total_price)
+        print(f"Refilled item with ID {item_id}: ", result)
+        return result
+    except Exception as e:
+        print(f"Error refilling item with ID {item_id}: {e}")
+        return None
+
+def get_inventory_item(item_id):
+    """
+    Fetch an inventory item by ID.
+    """
+    # validate item_id format
+    if not isinstance(item_id, str):
+        raise ValueError("Invalid item_id format. Expected a positive integer")
+
+    try:
+        result = fetch_inventory_item(item_id)
+        print(f"Fetched inventory item with ID {item_id}: ", result)
+        return result
+    except Exception as e:
+        print(f"Error fetching inventory item with ID {item_id}: {e}")
+        return None
 
 # def delete_barista_by_id(barista_id):
 #     """

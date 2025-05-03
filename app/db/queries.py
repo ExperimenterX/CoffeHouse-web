@@ -6,7 +6,7 @@ from app.db.models.models import (
     # Inventory
     MenuItem, Inventory, RecipeIngredients,
     # Finances
-    Transactions,  Order, Refill)
+    Transactions,  Order, Refill, Restocks, RefillUpdate)
 from app.db.dbclient import get_db
 from sqlalchemy import func
 
@@ -28,7 +28,12 @@ def fetch_menu_items():
         print(f"Error fetching menu items in query: {e}")
         return None
 
+##################################################
 # fetch_inventory()
+#
+# Returns all inventory items from the database.
+# Returns None if there is an error in the query.
+##################################################
 def fetch_inventory():
     """
     Fetch inventory items from the database.
@@ -256,9 +261,6 @@ def fetch_one_manager(ssn):
         print(f"Error fetching manager in query: {e}")
         return None
 
-
-
-
 ##################################################
 # schedule_barista_shifts(ssn, start_time, end_time, days)
 # 
@@ -378,45 +380,76 @@ def change_employee_info(ssn, name=None, email=None, salary=None):
 #              were ordered successfully.
 # Returns False if there was an error in the query.
 ##################################################
-
-def order_inventory_items(item_id, quantity, total_price):
+def order_inventory_items(manager_ssn, items, total_price):
     """
     Order inventory items from the database.
     """
-    # validate item_id format
-    if not isinstance(item_id, str):
-        raise ValueError("Invalid item ID format.")
-
-    # validate quantity format
-    if not isinstance(quantity, int) or quantity <= 0:
-        raise ValueError("Invalid quantity format. Quantity must be a positive integer")
-
-    # validate total_price format
-    if not isinstance(total_price, (int, float)) or total_price <= 0:
-        raise ValueError("Invalid total price format. Total price must be a positive number")
-
     try:
         db = next(get_db())
 
-        # fetch inventory item
-        inventory_item = db.query(Inventory).filter(Inventory.name == item_id).first()
-        if not inventory_item:
-            raise ValueError("Inventory item does not exist in database")
-
-        # reduce coffee shop balance
-        balance = db.query(Transactions).filter(Transactions.type == "balance").first()
-        if not balance or balance.balance < total_price:
+        updated_balance = db.query(Transactions).filter().first().balance - total_price
+        if updated_balance < 0:
             raise ValueError("Insufficient balance to complete order")
-        balance.balance -= total_price
 
-        # add number of items to inventory
-        inventory_item.stock_quantity += quantity
+        # create new transactions record
+        new_transaction = Transactions(
+            type="refill",
+            timestamp=func.now(),
+            balance=updated_balance
+        )
+        db.add(new_transaction)
+        transaction_id = new_transaction.trans_id
+
+        # create new refill record
+        new_refill = Refill(
+            timestamp=func.now(),
+            total_amt=total_price,
+            placed_by=manager_ssn
+        )
+        db.add(new_refill)
+        refill_id = new_refill.refill_id
+
+        new_refill_update = RefillUpdate(
+            trans_id = transaction_id,
+            refill_id = refill_id
+        )
+        db.add(new_refill_update)
+
+        for item in items:
+            # check if item exists in inventory
+            inventory_item = db.query(Inventory).filter(Inventory.name == item["item_id"]).first()
+            if not inventory_item:
+                raise ValueError(f"Inventory item '{item['item_id']}' does not exist.")
+
+            # update stock
+            inventory_item.stock_quantity += item["quantity"]
+            db.update(Inventory).where(Inventory.name == item["item_id"]).values(stock_quantity=inventory_item.stock_quantity)
+
+            # create new restock record
+            new_restock = Restocks(
+                inventory_name=item["item_id"],
+                refill_id=new_refill.refill_id,
+                refill_quant=item["quantity"]
+            )
+            db.add(new_restock)
 
         db.commit()
         return True
     except Exception as e:
         print(f"Error ordering inventory items in query: {e}")
         return False
+
+def fetch_inventory_item(item_id):
+    """
+    Fetch a single inventory item from the database.
+    """
+    try:
+        db = next(get_db())
+        # query = db.query(Inventory).filter(Inventory.name == item_id).first()
+        return db.query(Inventory).filter(Inventory.name == item_id).first()
+    except Exception as e:
+        print(f"Error fetching inventory item in query: {e}")
+        return None
 
 ##################################################
 # add_inventory_item(item_name, unit, price, initial_stock=0)
