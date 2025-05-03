@@ -2,7 +2,8 @@
 from app.db.queries import (
     fetch_menu_items, fetch_baristas, fetch_managers, 
     add_manager, update_manager_ownership, delete_employee,
-    add_employee)
+    add_employee, schedule_barista_shifts, change_employee_info,
+    fetch_inventory)
 import re
 # from app.db import dbclient
 
@@ -23,6 +24,23 @@ def get_menu_items():
     except Exception as e:
         print(f"Error fetching menu items: {e}")
         return None
+
+# get_inventory()
+def get_inventory():
+    """
+    Fetch inventory from the database.
+    """
+    try:
+        inventory = fetch_inventory()
+        print(f"Fetched inventory: ", inventory)
+        return inventory
+    except Exception as e:
+        print(f"Error fetching inventory: {e}")
+        return None
+
+##################################################
+# EMPLOYEE MANAGEMENT FUNCTIONS
+##################################################
 
 ##################################################
 # hire_employee(employee_data)
@@ -149,6 +167,10 @@ def fire_employee(ssn):
     Fire an employee by SSN.
     """
 
+    # validate ssn format
+    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
+        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
     managers = fetch_managers()
     isManager = any(manager['ssn'] == ssn for manager in managers)
 
@@ -166,6 +188,105 @@ def fire_employee(ssn):
     except Exception as e:
         print(f"Error firing employee with SSN {ssn}: {e}")
         return None
+
+##################################################
+# update_schedule(ssn, start_time, end_time, days_working)
+#
+# Update the schedule of an employee by SSN.
+#
+# Parameters:
+#   - ssn (str): The SSN of the employee.
+#   - start_time (str): The start time of the shift.
+#       Expected format: HH:MM AM/PM.
+#   - end_time (str): The end time of the shift.
+#       Expected format: HH:MM AM/PM.
+#   - days_working (list): A list of days the employee
+#       is working.
+#
+# Returns:
+#   - True if the schedule was updated successfully
+#   - False if not updated
+#   - None if error occurred
+##################################################
+
+def update_schedule(ssn, start_time=None, end_time=None, days_working=None):
+    """
+    Update the schedule of an employee by SSN.
+    """
+    # validate ssn format
+    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
+        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+    # validate start_time and end_time format
+    time_format = r'^(0[0-9]|1[0-2]):[0-5][0-9] (AM|PM)$'
+    if start_time and not re.match(time_format, start_time):
+        raise ValueError("Invalid start_time format. Expected format: HH:MM AM/PM")
+    if end_time and not re.match(time_format, end_time):
+        raise ValueError("Invalid end_time format. Expected format: HH:MM AM/PM")
+
+    # validate days_working format
+    if days_working and not isinstance(days_working, list):
+        raise ValueError("Invalid days_working format. Expected a list of strings")
+
+    for day in days_working:
+        if not isinstance(day, str) or day not in(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']):
+            raise ValueError(f"Invalid day format: {day}.")
+
+    try:
+        result = schedule_barista_shifts(ssn, start_time, end_time, days_working)
+        print(f"Updated schedule for employee with SSN {ssn}: ", result)
+        return result
+    except Exception as e:
+        print(f"Error updating schedule for employee with SSN {ssn}: {e}")
+        return None
+
+##################################################
+# update_info(ssn, name=None, email=None, salary=None)
+#
+# Update the information of an employee by SSN.
+#
+# Parameters:
+#   - ssn (str): The SSN of the employee.
+#   - name (str): The name of the employee.
+#   - email (str): The email of the employee.
+#   - salary (float): The salary of the employee.
+#
+# Returns:
+#   - True if the information was updated successfully
+#   - False if not updated
+#   - None if error occurred
+##################################################
+def update_employee_info(ssn, name=None, email=None, salary=None):
+    """
+    Update the information of an employee by SSN.
+    """
+    # validate ssn format
+    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
+        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+    # validate name format
+    if name and (not isinstance(name, str) or not re.match(r'^[a-zA-Z\s]+$', name)):
+        raise ValueError("Invalid name format. Name should only contain letters and spaces")
+
+    # validate email format
+    if email and (not isinstance(email, str) or not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', email)):
+        raise ValueError("Invalid email format")
+
+    # validate salary format
+    if salary and (not isinstance(salary, (int, float)) or salary < 0):
+        raise ValueError("Invalid salary format. Salary must be a positive number")
+
+    try:
+        result = change_employee_info(ssn, name, email, salary)
+        print(f"Updated info for employee with SSN {ssn}: ", result)
+        return result
+    except Exception as e:
+        print(f"Error updating info for employee with SSN {ssn}: {e}")
+        return None
+
+##################################################
+# INVENTORY MANAGEMENT FUNCTIONS
+##################################################
 
 # def delete_barista_by_id(barista_id):
 #     """

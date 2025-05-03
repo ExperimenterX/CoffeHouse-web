@@ -28,6 +28,19 @@ def fetch_menu_items():
         print(f"Error fetching menu items in query: {e}")
         return None
 
+# fetch_inventory()
+def fetch_inventory():
+    """
+    Fetch inventory items from the database.
+    """
+    try:
+        db = next(get_db())
+        # query = db.query(Inventory).all()
+        return db.query(Inventory).all()
+    except Exception as e:
+        print(f"Error fetching inventory items in query: {e}")
+        return None
+
 ##################################################
 # EMPLOYEE MANAGEMENT
 ##################################################
@@ -83,30 +96,6 @@ def add_employee(employee_data):
         return None
 
 ##################################################
-# fetch_managers()
-# 
-# Returns a list of all managers from
-# the database.
-# Returns None if there is an error in the query.
-##################################################    
-def fetch_managers():
-    """
-    Fetch managers from the database.
-    """
-    try:
-        db = next(get_db())
-        # query = db.query(Manager).all()
-        result = db.query(
-            Employee.name,
-            Employee.ssn,
-            Manager.ownership
-        ).join(Manager, Employee.ssn == Manager.ssn).all()
-        return result
-    except Exception as e:
-        print(f"Error fetching managers in query: {e}")
-        return None
-
-##################################################
 # add_manager(ssn)
 #
 # Adds a new manager to the database.
@@ -134,6 +123,30 @@ def add_manager(ssn):
         return new_manager
     except Exception as e:
         print(f"Error adding manager in query: {e}")
+        return None
+
+##################################################
+# fetch_managers()
+# 
+# Returns a list of all managers from
+# the database.
+# Returns None if there is an error in the query.
+##################################################    
+def fetch_managers():
+    """
+    Fetch managers from the database.
+    """
+    try:
+        db = next(get_db())
+        # query = db.query(Manager).all()
+        result = db.query(
+            Employee.name,
+            Employee.ssn,
+            Manager.ownership
+        ).join(Manager, Employee.ssn == Manager.ssn).all()
+        return result
+    except Exception as e:
+        print(f"Error fetching managers in query: {e}")
         return None
 
 ###################################################
@@ -190,7 +203,37 @@ def fetch_baristas():
         print(f"Error fetching baristas in query: {e}")
         return None    
 
+##################################################
+# delete_employee(ssn)
+#
+# Deletes an employee from the database.
+# Cascades delete from barista and manager tables.
+#
+# Parameter:
+#   ssn should be a string in 
+#       the format XXX-XX-XXXX.
+#
+# Returns True if the employee was 
+#              deleted successfully.
+# Returns False if there was an error 
+#               in the query.
+##################################################
+def delete_employee(ssn):
+    """
+    Delete an employee from the database.
+    """
+    try:
+        db = next(get_db())
 
+        # delete employee from employee table
+        # will cascade delete from barista and manager tables due to foreign key constraints
+        db.query(Employee).filter(Employee.ssn == ssn).delete()
+
+        db.commit()
+        return True
+    except Exception as e:
+        print(f"Error deleting employee in query: {e}")
+        return False
 
 def fetch_one_manager(ssn):
     """
@@ -214,41 +257,7 @@ def fetch_one_manager(ssn):
         return None
 
 
-##################################################
-# delete_employee(ssn)
-#
-# Deletes an employee from the database.
-# Cascades delete from barista and manager tables.
-#
-# Parameter:
-#   ssn should be a string in 
-#       the format XXX-XX-XXXX.
-#
-# Returns True if the employee was 
-#              deleted successfully.
-# Returns False if there was an error 
-#               in the query.
-##################################################
-def delete_employee(ssn):
-    """
-    Delete an employee from the database.
-    """
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
 
-    try:
-        db = next(get_db())
-
-        # delete employee from employee table
-        # will cascade delete from barista and manager tables due to foreign key constraints
-        db.query(Employee).filter(Employee.ssn == ssn).delete()
-
-        db.commit()
-        return True
-    except Exception as e:
-        print(f"Error deleting employee in query: {e}")
-        return False
 
 ##################################################
 # schedule_barista_shifts(ssn, start_time, end_time, days)
@@ -274,10 +283,6 @@ def schedule_barista_shifts(ssn, start_time=None, end_time=None, days=None):
     """
     Schedule barista shifts in the database.
     """
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
     try:
         db = next(get_db())
 
@@ -329,10 +334,6 @@ def change_employee_info(ssn, name=None, email=None, salary=None):
     """
     Change employee information in the database.
     """
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
     try:
         db = next(get_db())
 

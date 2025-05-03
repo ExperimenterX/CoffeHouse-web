@@ -44,6 +44,15 @@ class ManagerOut(BaseModel):
     class Config:
         from_attributes = True
 
+class InventoryOut(BaseModel):
+    name: str
+    unit: str
+    price: float
+    stock_quantity: int
+
+    class Config:
+        from_attributes = True
+
 class Employee(BaseModel):
     ssn: SSN
     name: str
