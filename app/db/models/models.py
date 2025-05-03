@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Float, Integer, DateTime, Enum
+from sqlalchemy import Column, String, Float, Integer, DateTime, Enum, ForeignKey, Time, CheckConstraint
 from sqlalchemy.ext.declarative import declarative_base
 import enum
 
@@ -27,5 +27,25 @@ class Order(Base):
     payment_method = Column(Enum(PaymentMethodEnum), nullable=False)
     prepared_by = Column(String, nullable=False)
 
+class Employee(Base):
+    __tablename__ = "employee"
+
+    ssn = Column(String(11), primary_key=True, nullable=False, unique=True)
+    name = Column(String(100), nullable=False)
+    email = Column(String(100), nullable=False, unique=True)
+    salary = Column(Float)
+
+class Barista(Base):
+    __tablename__ = "barista"
+
+    ssn = Column(String(11), ForeignKey("employee.ssn"), primary_key=True, nullable=False)
+    start_time = Column(Time, nullable=True)
+    end_time = Column(Time, nullable=True)
+
+class Manager(Base):
+    __tablename__ = "manager"
+
+    ssn = Column(String(11), ForeignKey("employee.ssn"), primary_key=True, nullable=False)
+    ownership = Column(Float, CheckConstraint("ownership >= 0 AND ownership <= 100"), nullable=True)
 
 # create all models according to the database schema
