@@ -86,7 +86,3 @@ async def get_balance_report_from_db(report_params: VerboseReportParams):
 @router.post("/order")
 async def create_order(order_data: OrderIn):
     return place_customer_orders(order_data.model_dump())
-
-# @router.delete("/baristas/{barista_id}")
-# async def delete_barista(barista_id: int):
-#     return delete_barista_by_id(barista_id)
