@@ -1,7 +1,9 @@
 # Combined FastAPI endpoints for all entities
 from fastapi import APIRouter
-from app.services.services import get_menu_items, get_baristas, get_managers
-from app.db.schemas.schemas import BaristaOut, ManagerOut
+from app.services.services import (
+    get_menu_items, get_baristas, get_managers, 
+    hire_employee, refill, get_inventory)
+from app.db.schemas.schemas import BaristaOut, ManagerOut, InventoryOut
 
 router = APIRouter()
 
@@ -21,7 +23,18 @@ async def get_baristas_from_db():
 async def get_managers_from_db():
     return get_managers()
 
+@router.get("/inventory",response_model=list[InventoryOut])
+async def get_inventory_from_db():
+    return get_inventory()
+
+@router.post("/baristas")
+async def hire_employee_in_db(employee_data: BaristaOut):
+    return hire_employee(employee_data)
+
+@router.post("/refill")
+async def refill_db(manager_ssn: str, refill_data: list[InventoryOut]):
+    return refill(manager_ssn, refill_data)
+
 # @router.delete("/baristas/{barista_id}")
 # async def delete_barista(barista_id: int):
 #     return delete_barista_by_id(barista_id)
-

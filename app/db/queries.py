@@ -1,7 +1,14 @@
 # from dbclient import db_client
 import re
-from app.db.models.models import MenuItem, Employee, Barista, Manager, Day, Inventory, Transactions
+from app.db.models.models import (
+    # Employee
+    Employee, Barista, Manager, Day,
+    # Inventory
+    MenuItem, Inventory, RecipeIngredients,
+    # Finances
+    Transactions,  Order, Refill, Restocks, RefillUpdate)
 from app.db.dbclient import get_db
+from sqlalchemy import func
 
 ##################################################
 # fetch_menu_items()
@@ -9,7 +16,6 @@ from app.db.dbclient import get_db
 # Returns all menu items from the database.
 # Returns None if there is an error in the query.
 ##################################################
-
 def fetch_menu_items():
     """
     Fetch menu items from the database for a given menu ID.
@@ -23,6 +29,24 @@ def fetch_menu_items():
         return None
 
 ##################################################
+# fetch_inventory()
+#
+# Returns all inventory items from the database.
+# Returns None if there is an error in the query.
+##################################################
+def fetch_inventory():
+    """
+    Fetch inventory items from the database.
+    """
+    try:
+        db = next(get_db())
+        # query = db.query(Inventory).all()
+        return db.query(Inventory).all()
+    except Exception as e:
+        print(f"Error fetching inventory items in query: {e}")
+        return None
+
+##################################################
 # EMPLOYEE MANAGEMENT
 ##################################################
 
@@ -32,49 +56,43 @@ def fetch_menu_items():
 # Also adds employee to the barista table.
 #
 # Parameter:
-#   employee_data should be a dictionary containing 
-#       employee details
+#   employee_data should be a dictionary 
+#       containing employee details
 #       e.g., {ssn, name, email, salary}
 #
-# Returns the new employee object if added successfully.
+# Returns the new employee object 
+#   if added successfully.
 # Returns None if there was an error in the query.
 ##################################################
-
 def add_employee(employee_data):
     """
     Add a new employee to the database.
     """
-    # employee_data should be a dictionary containing employee details
-    # e.g., {ssn, name, email, salary}
-    required_fields = ['ssn', 'name', 'email', 'salary']
-
-    # check if all required fields are present
-    for field in required_fields:
-        if field not in employee_data:
-            raise ValueError(f"Missing required field: {field}")
-    
-    # validate ssn format
-    if not isinstance(employee_data['ssn'], str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', employee_data['ssn']):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
-    # validate email format
-    if not isinstance(employee_data['email'], str) or not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', employee_data['email']):
-        raise ValueError("Invalid email format")
-
-    #validate salary format
-    if not isinstance(employee_data['salary'], (int, float)) or employee_data['salary'] < 0:
-        raise ValueError("Invalid salary format. Salary must be a positive number")
-
     try:
         db = next(get_db())
 
         # Add the employee to the employee table
-        new_employee = Employee(**employee_data)
+        employee_table = {
+            'ssn': employee_data['ssn'],
+            'name': employee_data['name'],
+            'email': employee_data['email'],
+            'salary': employee_data['salary']
+        }
+        new_employee = Employee(**employee_table)
         db.add(new_employee)
 
+        barista_table = {
+            'ssn': employee_data['ssn'],
+            'start_time': employee_data['start_time'],
+            'end_time': employee_data['end_time']
+        }
         # Add employee to the barista table
-        new_barista = Barista(ssn=employee_data['ssn'])
+        new_barista = Barista(**barista_table)
         db.add(new_barista)
+
+        for day in employee_data['days_working']:
+            new_day = Day(barista_ssn=employee_data['ssn'], day=day)
+            db.add(new_day)
 
         db.commit()
         return new_employee
@@ -82,6 +100,96 @@ def add_employee(employee_data):
         print(f"Error adding employee in query: {e}")
         return None
 
+##################################################
+# add_manager(ssn)
+#
+# Adds a new manager to the database.
+#
+# Parameter:
+#   ssn should be a string in 
+#       the format XXX-XX-XXXX.
+#
+# Returns the new manager object if 
+#         added successfully.
+# Returns None if there was an error in the query.
+##################################################
+def add_manager(ssn):
+    """
+    Add a new manager to the database.
+    """
+    try:
+        db = next(get_db())
+
+        # add new manager
+        new_manager = Manager(ssn=ssn)
+        db.add(new_manager)
+
+        db.commit()
+        return new_manager
+    except Exception as e:
+        print(f"Error adding manager in query: {e}")
+        return None
+
+##################################################
+# fetch_managers()
+# 
+# Returns a list of all managers from
+# the database.
+# Returns None if there is an error in the query.
+##################################################    
+def fetch_managers():
+    """
+    Fetch managers from the database.
+    """
+    try:
+        db = next(get_db())
+        # query = db.query(Manager).all()
+        result = db.query(
+            Employee.name,
+            Employee.ssn,
+            Manager.ownership
+        ).join(Manager, Employee.ssn == Manager.ssn).all()
+        return result
+    except Exception as e:
+        print(f"Error fetching managers in query: {e}")
+        return None
+
+###################################################
+# update_manager_ownership(ownership)
+#
+# Updates the ownership percentage of all managers 
+# in the database to be equal.
+#
+# Parameter:
+#   ownership should be a float or int.
+#
+# Returns True if the ownership was 
+#   updated successfully.
+# Returns False if there was an error 
+#   in the query.
+###################################################
+def update_manager_ownership(ownership):
+    """
+    Update manager ownership in the database.
+    """
+    try:
+        db = next(get_db())
+
+        managers = db.query(Manager).all()
+        for manager in managers:
+            manager.ownership = ownership
+
+        db.commit()
+    except Exception as e:
+        print(f"Error updating manager ownership in query: {e}")
+
+##################################################
+# fetch_baristas()
+#
+# Returns a list of all baristas from
+# the database.
+# Returns None if there is an error in the query.
+##################################################
 def fetch_baristas():
     """
     Fetch baristas from the database.
@@ -99,88 +207,26 @@ def fetch_baristas():
     except Exception as e:
         print(f"Error fetching baristas in query: {e}")
         return None    
-    
-def fetch_managers():
-    """
-    Fetch managers from the database.
-    """
-    try:
-        db = next(get_db())
-        # query = db.query(Manager).all()
-        result = db.query(
-            Employee.name,
-            Employee.ssn,
-            Manager.ownership
-        ).join(Manager, Employee.ssn == Manager.ssn).all()
-        return result
-    except Exception as e:
-        print(f"Error fetching managers in query: {e}")
-        return None       
-##################################################
-# add_manager(ssn)
-#
-# Adds a new manager to the database.
-# Also adjusts the ownership of all managers to be equal.
-# If there are no managers, ownership is set to 0.
-#
-# Parameter:
-#   ssn should be a string in the format XXX-XX-XXXX.
-#
-# Returns the new manager object if added successfully.
-# Returns None if there was an error in the query.
-##################################################
-
-def add_manager(ssn):
-    """
-    Add a new manager to the database.
-    """
-    # validate ssn format
-    if not isinstance('ssn', str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', 'ssn'):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
-    try:
-        db = next(get_db())
-
-        # add new manager
-        new_manager = Manager(ssn=ssn)
-        db.add(new_manager)
-
-        # adjust ownership of managers
-        # equal ownership among all managers
-        # if no managers, ownership is 0
-        managers = db.query(Manager).all()
-        ownership = 100 / len(managers) if managers else 0
-        for manager in managers:
-            manager.ownership = ownership
-
-        db.commit()
-        return new_manager
-    except Exception as e:
-        print(f"Error adding manager in query: {e}")
-        return None
 
 ##################################################
 # delete_employee(ssn)
 #
 # Deletes an employee from the database.
 # Cascades delete from barista and manager tables.
-# Also adjusts the ownership of all managers to be equal.
-# If there are no managers, ownership is set to 0.
 #
 # Parameter:
-#   ssn should be a string in the format XXX-XX-XXXX.
+#   ssn should be a string in 
+#       the format XXX-XX-XXXX.
 #
-# Returns True if the employee was deleted successfully.
-# Returns False if there was an error in the query.
+# Returns True if the employee was 
+#              deleted successfully.
+# Returns False if there was an error 
+#               in the query.
 ##################################################
 def delete_employee(ssn):
     """
     Delete an employee from the database.
     """
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
     try:
         db = next(get_db())
 
@@ -188,17 +234,32 @@ def delete_employee(ssn):
         # will cascade delete from barista and manager tables due to foreign key constraints
         db.query(Employee).filter(Employee.ssn == ssn).delete()
 
-        # ensure total manager ownership is 100%
-        managers = db.query(Manager).all()
-        ownership = 100 / len(managers) if managers else 0
-        for manager in managers:
-            manager.ownership = ownership
-
         db.commit()
         return True
     except Exception as e:
         print(f"Error deleting employee in query: {e}")
         return False
+
+def fetch_one_manager(ssn):
+    """
+    Fetch a single manager from the database.
+    """
+    # validate ssn format
+    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
+        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+    try:
+        db = next(get_db())
+        # query = db.query(Manager).filter(Manager.ssn == ssn).first()
+        result = db.query(
+            Employee.name,
+            Employee.ssn,
+            Manager.ownership
+        ).join(Manager, Employee.ssn == Manager.ssn).filter(Manager.ssn == ssn).first()
+        return result
+    except Exception as e:
+        print(f"Error fetching manager in query: {e}")
+        return None
 
 ##################################################
 # schedule_barista_shifts(ssn, start_time, end_time, days)
@@ -206,20 +267,24 @@ def delete_employee(ssn):
 # Schedules barista shifts in the database.
 #
 # Parameters:
-#   ssn should be a string in the format XXX-XX-XXXX.
-#   start_time should be a string in the format HH:MM:SS.
-#   end_time should be a string in the format HH:MM:SS.
-#   days should be a list of strings representing the days of the week. 
+#   ssn should be a string in the 
+#       format XXX-XX-XXXX.
+#   start_time should be a string in the 
+#              format HH:MM:SS.
+#   end_time should be a string in the 
+#            format HH:MM:SS.
+#   days should be a list of strings representing 
+#        the days of the week. 
 # 
+# Returns:
+#    - True if the shifts were 
+#           scheduled successfully.
+#    - False if there was an error in the query.
 ##################################################    
 def schedule_barista_shifts(ssn, start_time=None, end_time=None, days=None):
     """
     Schedule barista shifts in the database.
     """
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
     try:
         db = next(get_db())
 
@@ -256,22 +321,21 @@ def schedule_barista_shifts(ssn, start_time=None, end_time=None, days=None):
 # Changes employee information in the database.
 #
 # Parameters:
-#   ssn should be a string in the format XXX-XX-XXXX.
+#   ssn should be a string in the 
+#       format XXX-XX-XXXX.
 #   name should be a string.
-#   email should be a string in the format name@website.com
+#   email should be a string in the 
+#         format name@website.com
 #   salary should be a float or int.
 # 
-# Returns True if the employee information was changed successfully.
+# Returns True if the employee information 
+#              was changed successfully.
 # Returns False if there was an error in the query.
 ################################################## 
 def change_employee_info(ssn, name=None, email=None, salary=None):
     """
     Change employee information in the database.
     """
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
     try:
         db = next(get_db())
 
@@ -303,49 +367,71 @@ def change_employee_info(ssn, name=None, email=None, salary=None):
 #
 # Orders inventory items from the database.
 # Reduces the coffee shop balance by the total price.
-# Also ensures the coffee shop has enough balance to complete the order.
-# Adds the number of items to the inventory.
+# Also ensures the coffee shop has enough balance 
+# to complete the order. Adds the number of items
+# to the inventory.
 #
 # Parameters:
 #   item_id should be a string.
 #   quantity should be an int.
 #   total_price should be a float or int.
 #
-# Returns True if the inventory items were ordered successfully.
+# Returns True if the inventory items 
+#              were ordered successfully.
 # Returns False if there was an error in the query.
 ##################################################
-def order_inventory_items(item_id, quantity, total_price):
+def order_inventory_items(manager_ssn, items, total_price):
     """
     Order inventory items from the database.
     """
-    # validate item_id format
-    if not isinstance(item_id, str):
-        raise ValueError("Invalid item ID format.")
-
-    # validate quantity format
-    if not isinstance(quantity, int) or quantity <= 0:
-        raise ValueError("Invalid quantity format. Quantity must be a positive integer")
-
-    # validate total_price format
-    if not isinstance(total_price, (int, float)) or total_price <= 0:
-        raise ValueError("Invalid total price format. Total price must be a positive number")
-
     try:
         db = next(get_db())
 
-        # fetch inventory item
-        inventory_item = db.query(Inventory).filter(Inventory.name == item_id).first()
-        if not inventory_item:
-            raise ValueError("Inventory item does not exist in database")
-
-        # reduce coffee shop balance
-        balance = db.query(Transactions).filter(Transactions.type == "balance").first()
-        if not balance or balance.balance < total_price:
+        updated_balance = db.query(Transactions).filter().first().balance - total_price
+        if updated_balance < 0:
             raise ValueError("Insufficient balance to complete order")
-        balance.balance -= total_price
 
-        # add number of items to inventory
-        inventory_item.stock_quantity += quantity
+        # create new transactions record
+        new_transaction = Transactions(
+            type="refill",
+            timestamp=func.now(),
+            balance=updated_balance
+        )
+        db.add(new_transaction)
+        transaction_id = new_transaction.trans_id
+
+        # create new refill record
+        new_refill = Refill(
+            timestamp=func.now(),
+            total_amt=total_price,
+            placed_by=manager_ssn
+        )
+        db.add(new_refill)
+        refill_id = new_refill.refill_id
+
+        new_refill_update = RefillUpdate(
+            trans_id = transaction_id,
+            refill_id = refill_id
+        )
+        db.add(new_refill_update)
+
+        for item in items:
+            # check if item exists in inventory
+            inventory_item = db.query(Inventory).filter(Inventory.name == item["item_id"]).first()
+            if not inventory_item:
+                raise ValueError(f"Inventory item '{item['item_id']}' does not exist.")
+
+            # update stock
+            inventory_item.stock_quantity += item["quantity"]
+            db.update(Inventory).where(Inventory.name == item["item_id"]).values(stock_quantity=inventory_item.stock_quantity)
+
+            # create new restock record
+            new_restock = Restocks(
+                inventory_name=item["item_id"],
+                refill_id=new_refill.refill_id,
+                refill_quant=item["quantity"]
+            )
+            db.add(new_restock)
 
         db.commit()
         return True
@@ -353,30 +439,467 @@ def order_inventory_items(item_id, quantity, total_price):
         print(f"Error ordering inventory items in query: {e}")
         return False
 
-# add new inventory item
+##################################################
+# fetch_inventory_item(item_id)
+#
+# Fetches a single inventory item from the database.
+#
+# Parameters:
+#   item_id should be a string.
+#
+# Returns the inventory item if found.
+# Returns None if there was an error in the query.
+##################################################
 
-# delete inventory item
-# managers
-    # managing inventory
-        # order inventory items
-            # reduce coffee shop balance
-            # add number of items to inventory
-        # add new inventory item
-        # delete inventory item
-    # accounting reports
-        # sales report
-        # inventory report
-        # balance report
+def fetch_inventory_item(item_id):
+    """
+    Fetch a single inventory item from the database.
+    """
+    try:
+        db = next(get_db())
+        # query = db.query(Inventory).filter(Inventory.name == item_id).first()
+        return db.query(Inventory).filter(Inventory.name == item_id).first()
+    except Exception as e:
+        print(f"Error fetching inventory item in query: {e}")
+        return None
 
+##################################################
+# add_inventory_item(item_name, unit, price, initial_stock=0)
+#
+# Adds a new inventory item to the database.
+# Also checks if the item already exists in the database.
+#
+# Parameters:
+#   item_name should be a string and cannot 
+#       be empty or null.
+#   unit should be a string and cannot be null.
+#   price should be a float or int and must be 
+#       greater than 0.
+#   initial_stock should be a non-negative int 
+#       and defaults to 0.
+#
+# Returns: True if the item was added successfully.
+#          False if there was an error in the query.
+##################################################
+def add_inventory_item(item_name, unit, price, initial_stock=0):
+    """
+    Add a new inventory item to the database.
+    """
+    # Validate item_name
+    if not item_name or not isinstance(item_name, str):
+        raise ValueError("Invalid item name. Item name cannot be null or empty.")
+
+    # Validate unit
+    if not unit or not isinstance(unit, str):
+        raise ValueError("Invalid unit. Unit cannot be null.")
+
+    # Validate price
+    if not isinstance(price, (int, float)) or price <= 0:
+        raise ValueError("Invalid price. Price must be a number greater than 0.")
+
+    # Validate initial_stock
+    if not isinstance(initial_stock, int) or initial_stock < 0:
+        raise ValueError("Invalid initial stock. Initial stock must be a non-negative integer.")
+
+    try:
+        db = next(get_db())
+
+        # Check if the item already exists in the database
+        existing_item = db.query(Inventory).filter(Inventory.name == item_name).first()
+        if existing_item:
+            raise ValueError(f"Inventory item '{item_name}' already exists in the database.\n" + 
+                             "Database record for this item:\n" +
+                             f"Name: {existing_item.name}, Unit: {existing_item.unit}, Price: {existing_item.price}, Stock Quantity: {existing_item.stock_quantity}")
+
+        # Add the new inventory item
+        new_item = Inventory(
+            name=item_name,
+            unit=unit,
+            price=price,
+            stock_quantity=initial_stock
+        )
+        db.add(new_item)
+
+        # Commit the changes
+        db.commit()
+        return True
+    except Exception as e:
+        print(f"Error adding inventory item in query: {e}")
+        return False
+
+##################################################
+# delete_inventory_item(item_name)
+# Delete an inventory item from the database.
+# 
+# Parameters:
+#    - item_name: The name of the inventory item 
+#                 to delete.
+# 
+# Returns:
+#    - True if the item was deleted successfully.
+#    - False if there was an error in the query.
+##################################################
+def delete_inventory_item(item_name):
+    """
+    Delete an inventory item from the database.
+    """
+    # Validate item_name
+    if not item_name or not isinstance(item_name, str):
+        raise ValueError("Invalid item name. Item name cannot be null or empty.")
+
+    try:
+        db = next(get_db())
+
+        # Check if the item exists in the database
+        inventory_item = db.query(Inventory).filter(Inventory.name == item_name).first()
+        if not inventory_item:
+            raise ValueError(f"Inventory item '{item_name}' does not exist in the database.")
+
+        # Check if the item is used in any recipes
+        recipe_usage = db.query(RecipeIngredients).filter(RecipeIngredients.inventory_name == item_name).first()
+        if recipe_usage:
+            raise ValueError(f"Inventory item '{item_name}' is currently used in a recipe and cannot be deleted.")
+
+        # Check if the stock quantity is 0
+        if inventory_item.stock_quantity > 0:
+            raise ValueError(f"Inventory item '{item_name}' still has stock remaining and cannot be deleted.")
+
+        # Delete the inventory item
+        db.delete(inventory_item)
+
+        # Commit the changes
+        db.commit()
+        return True
+    except Exception as e:
+        print(f"Error deleting inventory item in query: {e}")
+        return False
+
+##################################################
+# ACCOUNTING REPORTS
+##################################################
+
+##################################################
+# Generate a sales report for a given date range.
+# The report can be either detailed (verbose) 
+# or simple.
+#
+# Parameters:
+#    - start_date: The start date of the report 
+#                  (format: YYYY-MM-DD).
+#    - end_date: The end date of the report 
+#                (format: YYYY-MM-DD).
+#    - is_verbose: 
+#           - If True, returns a detailed list 
+#             of transactions.
+#           - If False, returns the total revenue.
+#
+# Returns:
+#    - A list of transactions (verbose) or the 
+#      total revenue (simple).
+#    - An empty list (verbose) or 0 (simple) if 
+#      no transactions are found.
+##################################################
+def sales_report(start_date, end_date, is_verbose=True):
+    """
+    Generate a sales report for a given date range.
+    """
+    try:
+        db = next(get_db())
+
+        # Query transactions within the date range
+        sales = db.query(Order).filter(
+            Order.timestamp >= start_date,
+            Order.timestamp <= end_date
+        ).all()
+
+        if not sales:
+            return [] if is_verbose else 0
+
+        if is_verbose:
+            # Return a detailed list of transactions
+            return [
+                {
+                    "id": sales.id,
+                    "timestamp": sales.timestamp,
+                    "total_amt": sales.total_amt,
+                    "payment_method": sales.payment_method,
+                    "prepared_by": sales.prepared_by
+                }
+                for sale in sales
+            ]
+        else:
+            # Return the total revenue, number of sales
+            total_revenue = sum(sale.total_amt for sale in sales)
+            num_sales = len(sales)
+            return f"Total Revenue: {total_revenue}, Number of Sales: {num_sales}"
+    except Exception as e:
+        print(f"Error generating sales report in query: {e}")
+        return [] if is_verbose else 0
+
+##################################################
+# Generate an report of restock orders for a given date range.
+# The report can be either detailed (verbose)
+# or simple.
+#
+# Parameters:
+#    - start_date: The start date of the report
+#                  (format: YYYY-MM-DD).
+#    - end_date: The end date of the report
+#                (format: YYYY-MM-DD).
+#    - is_verbose:
+#           - If True, returns a detailed list
+#             of transactions.
+#           - If False, returns the total amount
+#             spent on restock orders at end 
+#             of date range.
+#
+##################################################
+def refill_report(start_date, end_date, is_verbose=True):
+    """
+    Generate a report of restock orders for a given date range.
+    """
+    try:
+        db = next(get_db())
+
+        # Query transactions within the date range
+        refills = db.query(Refill).filter(
+            Refill.timestamp >= start_date,
+            Refill.timestamp <= end_date
+        ).all()
+
+        if not refills:
+            return [] if is_verbose else 0
+
+        if is_verbose:
+            # Return a detailed list of transactions
+            return [
+                {
+                    "id": refill.id,
+                    "timestamp": refill.timestamp,
+                    "total_amt": refill.total_amt,
+                    "placed_by": refill.placed_by
+                }
+                for refill in refills
+            ]
+        else:
+            # Return the summary
+            total_expense = sum(refill.total_amt for refill in refills)
+            num_refills = len(refills)
+            return f"Total Expense: {total_expense}, Number of Refills: {num_refills}"
+    except Exception as e:
+        print(f"Error generating sales report in query: {e}")
+        return [] if is_verbose else 0
+
+##################################################
+# Generate a balance report for a given date range.
+#
+# Parameters:
+#    - start_date: The start date of the report 
+#                  (format: YYYY-MM-DD).
+#    - end_date: The end date of the report 
+#                (format: YYYY-MM-DD).
+#    - is_verbose: 
+#       - If True, returns a combined detailed 
+#         list of sales and restocks.
+#       - If False, returns the total balance at 
+#         the end of the date range.
+#
+# Returns:
+#    - A combined detailed list of sales and 
+#      refills (verbose).
+#    - The total balance at the end of the 
+#      date range (simple).
+#    - An empty list (verbose) or 0 (simple) 
+#      if no data is found in the given date range.
+##################################################
+
+def balance_report(start_date, end_date, is_verbose=True):
+    """
+    Generate a balance report for a given date range.
+    """
+    try:
+        db = next(get_db())
+
+        if is_verbose:
+            # Fetch sales report
+            sales = db.query(
+                Order.id.label("id"),
+                Order.timestamp.label("timestamp"),
+                Order.total_amt.label("total_amt"),
+                Transactions.balance.label("balance")
+            ).join(
+                Transactions, 
+                (Order.timestamp == Transactions.timestamp) & (Transactions.type == "order")
+            ).filter(
+                Order.timestamp >= start_date,
+                Order.timestamp <= end_date
+            ).all()
+
+            # Fetch restocks report
+            restocks = db.query(
+                Refill.id.label("id"),
+                Refill.timestamp.label("timestamp"),
+                Refill.total_amt.label("total_amt"),
+                Transactions.balance.label("balance")
+            ).join(
+                Transactions, 
+                (Refill.timestamp == Transactions.timestamp) & (Transactions.type == "refill")
+            ).filter(
+                Refill.timestamp >= start_date,
+                Refill.timestamp <= end_date
+            ).all()
+
+            # Combine sales and restocks into a single detailed list
+            combined_report = [
+                { "type:": "sale",
+                  "id": sale.id,
+                  "timestamp": sale.timestamp,
+                  "total_amt": sale.total_amt,
+                  "balance": sale.balance }
+                for sale in sales
+            ] + [
+                { "type:": "refill",
+                  "id": restock.id,
+                  "timestamp": restock.timestamp,
+                  "total_amt": restock.total_amt,
+                  "balance": restock.balance }
+                for restock in restocks
+            ]
+
+            # Sort the combined report by timestamp in descending order
+            combined_report.sort(key=lambda x: x["timestamp"], reverse=True)
+
+            return combined_report
+        else:
+            # Fetch the total balance at the end of the date range
+            # count of sales
+            sales_count = db.query(Order).filter(
+                Order.timestamp >= start_date,
+                Order.timestamp <= end_date
+            ).count()
+            refill_count = db.query(Refill).filter(
+                Refill.timestamp >= start_date,
+                Refill.timestamp <= end_date
+            ).count()
+            balance = db.query(Transactions).filter(
+                Transactions.timestamp <= end_date
+            ).order_by(Transactions.timestamp.desc()).first()
+
+            return f"Total Balance: {balance.balance}, Number of Sales: {sales_count}, Number of Refill Orders: {refill_count}"
+    except Exception as e:
+        print(f"Error generating balance report in query: {e}")
+        return [] if is_verbose else 0
+
+# Baristas:
+    # Sell drinks     
+
+##################################################
+# Baristas sell drinks by creating a new order in the database.
+#
+# Parameters:
+#   - barista_ssn: The SSN of the barista who prepared the order.
+#   - payment_method: The payment method used for the order (e.g., "Cash", "Card").
+#   - order_items: A list of dictionaries, where each dictionary contains:
+#      - menu_item: The name of the menu item ordered.
+#      - item_quant: The quantity of the menu item ordered.
+#
+# Returns:
+#   - The order ID if successful.
+#   - None if there was an error.
+##################################################
+def sell_drinks(barista_ssn, payment_method, order_items):
+    """
+    Baristas sell drinks by creating a new order in the database.
+
+    Parameters:
+    - barista_ssn: The SSN of the barista who prepared the order.
+    - payment_method: The payment method used for the order (e.g., "Cash", "Card").
+    - order_items: A list of dictionaries, where each dictionary contains:
+        - menu_item: The name of the menu item ordered.
+        - item_quant: The quantity of the menu item ordered.
+
+    Returns:
+    - The order ID if successful.
+    - None if there was an error.
+    """
+    # Validate barista_ssn format
+    if not isinstance(barista_ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', barista_ssn):
+        raise ValueError("Invalid barista SSN format. Expected format: XXX-XX-XXXX.")
+
+    # Validate payment_method
+    if payment_method not in ["Cash", "Card"]:
+        raise ValueError("Invalid payment method. Must be 'Cash' or 'Card'.")
+
+    # Validate order_items
+    if not isinstance(order_items, list) or not all(
+        isinstance(item, dict) and "menu_item" in item and "item_quant" in item for item in order_items
+    ):
+        raise ValueError("Invalid order_items format. Must be a list of dictionaries with 'menu_item' and 'item_quant'.")
+
+    try:
+        db = next(get_db())
+
+        # Create a new order
+        new_order = Order(
+            timestamp=func.now(),
+            total_amt=0.01,  # Initialize with a small value, will be updated later
+            payment_method=payment_method,
+            prepared_by=barista_ssn
+        )
+        db.add(new_order)
+        db.commit()  # Commit to generate the order ID
+        order_id = new_order.id
+
+        # Create customer orders and calculate total amount
+        total_amt = 0
+        for item in order_items:
+            menu_item = db.query(MenuItem).filter(MenuItem.name == item["menu_item"]).first()
+            if not menu_item:
+                raise ValueError(f"Menu item '{item['menu_item']}' does not exist.")
+
+            # Add customer order
+            customer_order = Transactions(
+                order_id=order_id,
+                menu_item=item["menu_item"],
+                item_quant=item["item_quant"]
+            )
+            db.add(customer_order)
+
+            # Calculate total amount
+            total_amt += menu_item.price * item["item_quant"]
+
+            # Reduce inventory based on the recipe
+            recipe_ingredients = db.query(RecipeIngredients).filter(
+                RecipeIngredients.menu_item == item["menu_item"]
+            ).all()
+            for ingredient in recipe_ingredients:
+                inventory_item = db.query(Inventory).filter(Inventory.name == ingredient.inventory_name).first()
+                if not inventory_item:
+                    raise ValueError(f"Inventory item '{ingredient.inventory_name}' does not exist.")
+                if inventory_item.stock_quantity < ingredient.quantity * item["item_quant"]:
+                    raise ValueError(f"Not enough stock for inventory item '{ingredient.inventory_name}'.")
+                inventory_item.stock_quantity -= ingredient.quantity * item["item_quant"]
+
+        # Update the total amount in the order
+        new_order.total_amt = total_amt
+
+        # Update the balance in the transactions table
+        balance = db.query(Transactions).filter(Transactions.type == "balance").first()
+        if not balance:
+            raise ValueError("Balance record does not exist.")
+        balance.balance += total_amt
+
+        # Commit all changes
+        db.commit()
+        return order_id
+    except Exception as e:
+        print(f"Error processing order in query: {e}")
+        return None
 
 # fetch baristas
 # reduce inventory for each order
 # fetch manager
 # fetch customer orders
 # create new customer order
-# create new refill order
-# order inventor
-# add employee
-# delete employee    
 
 # create all queries required by the application 
