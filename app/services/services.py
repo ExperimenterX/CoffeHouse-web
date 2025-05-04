@@ -7,7 +7,7 @@ from app.db.queries import (
     sales_report, refills_report, balance_report, sell_drinks,
     fetch_menu_item)
 import re
-from flask import jsonify
+from fastapi import HTTPException
 # from app.db import dbclient
 
 class ServiceError(Exception):
@@ -30,10 +30,8 @@ def get_menu_items():
         menu_items = fetch_menu_items()
         print(f"Fetched menu items: ", menu_items)
         return menu_items
-    except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 # get_inventory()
@@ -49,10 +47,9 @@ def get_inventory():
         inventory = fetch_inventory()
         print(f"Fetched inventory: ", inventory)
         return inventory
-    except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
+    
 ##################################################
 # EMPLOYEE MANAGEMENT FUNCTIONS
 ##################################################
@@ -107,11 +104,11 @@ def hire_employee(employee_data, isManager=False):
                 raise ServiceError(f"Invalid day format: {day}.")
             
         # validate start_time and end_time format
-        time_format = r'^(0[0-9]|1[0-2]):[0-5][0-9] (AM|PM)$'
+        time_format = r'^([01][0-9]|2[0-3]):[0-5][0-9]$'  # 24-hour format: HH:MM
         if not isinstance(employee_data['start_time'], str) or not re.match(time_format, employee_data['start_time']):
-            raise ServiceError("Invalid start_time format. Expected format: HH:MM AM/PM")
+            raise ServiceError("Invalid start_time format. Expected format: HH:MM (24-hour format)")
         if not isinstance(employee_data['end_time'], str) or not re.match(time_format, employee_data['end_time']):
-            raise ServiceError("Invalid end_time format. Expected format: HH:MM AM/PM")
+            raise ServiceError("Invalid end_time format. Expected format: HH:MM (24-hour format)")
 
         # validate isManager format
         if not isinstance(isManager, bool):
@@ -130,9 +127,9 @@ def hire_employee(employee_data, isManager=False):
 
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 # get_baristas()
@@ -149,9 +146,9 @@ def get_baristas():
         print(f"Fetched baristas: ",baristas)
         return baristas
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 # get_managers()
@@ -168,9 +165,9 @@ def get_managers():
         print(f"Fetched managers: ",managers)
         return managers
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ###################################################
 # fire_employee(ssn)
@@ -202,9 +199,9 @@ def fire_employee(ssn):
         print(f"Fired employee with SSN {ssn}: ",result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 # update_schedule(ssn, start_time, end_time, days_working)
@@ -236,12 +233,11 @@ def update_schedule(ssn, start_time=None, end_time=None, days_working=None):
             raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
 
         # validate start_time and end_time format
-        time_format = r'^(0[0-9]|1[0-2]):[0-5][0-9] (AM|PM)$'
-        if start_time and not re.match(time_format, start_time):
-            raise ServiceError("Invalid start_time format. Expected format: HH:MM AM/PM")
-        if end_time and not re.match(time_format, end_time):
-            raise ServiceError("Invalid end_time format. Expected format: HH:MM AM/PM")
-
+        time_format = r'^([01][0-9]|2[0-3]):[0-5][0-9]$'  # 24-hour format: HH:MM
+        if not isinstance('start_time', str) or not re.match(time_format, 'start_time'):
+            raise ServiceError("Invalid start_time format. Expected format: HH:MM (24-hour format)")
+        if not isinstance('end_time', str) or not re.match(time_format, 'end_time'):
+            raise ServiceError("Invalid end_time format. Expected format: HH:MM (24-hour format)")
         # validate days_working format
         if days_working and not isinstance(days_working, list):
             raise ServiceError("Invalid days_working format. Expected a list of strings")
@@ -254,9 +250,9 @@ def update_schedule(ssn, start_time=None, end_time=None, days_working=None):
         print(f"Updated schedule for employee with SSN {ssn}: ", result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 # update_info(ssn, name=None, email=None, salary=None)
@@ -299,9 +295,9 @@ def update_employee_info(ssn, name=None, email=None, salary=None):
         print(f"Updated info for employee with SSN {ssn}: ", result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 # INVENTORY MANAGEMENT FUNCTIONS
@@ -363,9 +359,9 @@ def refill(manager_ssn, items):
         print(f"Refilled item with ID {item_id}: ", result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 # get_inventory_item(item_id)
@@ -395,9 +391,9 @@ def get_inventory_item(item_id):
         print(f"Fetched inventory item with ID {item_id}: ", result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 # ACCOUNTING RECORD FUNCTIONS
@@ -452,9 +448,9 @@ def run_sales_report(start_date, end_date, isVerbose=True):
         print(f"Generated sales report from {start_date} to {end_date}: ", result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ###################################################
 # refills_report(start_date, end_date, isVerbose=True)
@@ -504,9 +500,9 @@ def get_refills_reports(start_date, end_date, isVerbose=True):
         print(f"Generated refills report from {start_date} to {end_date}: ", result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ####################################################
 # balance_report(start_date, end_date, isVerbose=True)
@@ -562,9 +558,9 @@ def get_balance_report(start_date, end_date, isVerbose=True):
         print(f"Generated balance report from {start_date} to {end_date}: ", result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
 
@@ -614,6 +610,6 @@ def place_customer_orders(barista_ssn, payment_method, order_data):
         print(f"Placed customer orders by barista with SSN {barista_ssn}: ", result)
         return result
     except ServiceError as e:
-        return jsonify({"error": str(e), "details": e.details}), 400
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))

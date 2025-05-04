@@ -10,6 +10,12 @@ from app.db.models.models import (
 from app.db.dbclient import get_db
 from sqlalchemy import func
 
+class QueryError(Exception):
+    """Custom exception for query errors."""
+    def __init__(self, message, details=None):
+        super().__init__(message)
+        self.details = details
+
 ##################################################
 # fetch_menu_items()
 #
@@ -25,9 +31,8 @@ def fetch_menu_items():
         # query = db.query(MenuItem).all()
         return db.query(MenuItem).all()
     except Exception as e:
-        print(f"Error fetching menu items in query: {e}")
-        return None
-
+        raise QueryError("Error fetching menu items in query", details={"error": str(e)})
+    
 ##################################################
 # fetch_inventory()
 #
@@ -43,8 +48,7 @@ def fetch_inventory():
         # query = db.query(Inventory).all()
         return db.query(Inventory).all()
     except Exception as e:
-        print(f"Error fetching inventory items in query: {e}")
-        return None
+        raise QueryError("Error fetching inventory items in query", details={"error": str(e)})
 
 ##################################################
 # EMPLOYEE MANAGEMENT
@@ -96,9 +100,10 @@ def add_employee(employee_data):
 
         db.commit()
         return new_employee
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error adding employee in query: {e}")
-        return None
+        raise QueryError("Error adding employee in query", details={"error": str(e)})
 
 ##################################################
 # add_manager(ssn)
@@ -126,9 +131,10 @@ def add_manager(ssn):
 
         db.commit()
         return new_manager
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error adding manager in query: {e}")
-        return None
+        raise QueryError("Error adding manager in query", details={"error": str(e)})
 
 ##################################################
 # fetch_managers()
@@ -151,8 +157,7 @@ def fetch_managers():
         ).join(Manager, Employee.ssn == Manager.ssn).all()
         return result
     except Exception as e:
-        print(f"Error fetching managers in query: {e}")
-        return None
+        raise QueryError("Error fetching managers in query", details={"error": str(e)})
 
 ###################################################
 # update_manager_ownership(ownership)
@@ -181,7 +186,7 @@ def update_manager_ownership(ownership):
 
         db.commit()
     except Exception as e:
-        print(f"Error updating manager ownership in query: {e}")
+        raise QueryError("Error updating manager ownership in query", details={"error": str(e)})
 
 ##################################################
 # fetch_baristas()
@@ -205,8 +210,7 @@ def fetch_baristas():
         ).join(Barista, Employee.ssn == Barista.ssn).all()
         return result
     except Exception as e:
-        print(f"Error fetching baristas in query: {e}")
-        return None    
+        raise QueryError("Error fetching baristas in query", details={"error": str(e)})    
 
 ##################################################
 # delete_employee(ssn)

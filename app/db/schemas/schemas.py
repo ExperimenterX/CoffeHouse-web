@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr, constr, condecimal, conint
 from datetime import datetime
-from typing import Optional, Literal
+from typing import Optional, Literal, List
 from datetime import time, datetime
 
 
@@ -36,6 +36,18 @@ class BaristaOut(BaseModel):
     class Config:
         orm_mode = True
 
+class BaristaIn(BaseModel):
+    ssn: str
+    name: str
+    email: str
+    salary: float
+    days_working: List[str]
+    start_time: time 
+    end_time: time
+
+    class Config:
+        from_attributes = True
+
 class ManagerOut(BaseModel):
     name: str
     ssn: str
@@ -49,6 +61,14 @@ class InventoryOut(BaseModel):
     unit: str
     price: float
     stock_quantity: int
+
+    class Config:
+        from_attributes = True
+
+class InventoryIn(BaseModel):
+    manager_ssn: str
+    item_name: str
+    quantity: int
 
     class Config:
         from_attributes = True

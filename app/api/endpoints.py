@@ -3,7 +3,7 @@ from fastapi import APIRouter
 from app.services.services import (
     get_menu_items, get_baristas, get_managers, 
     hire_employee, refill, get_inventory)
-from app.db.schemas.schemas import BaristaOut, ManagerOut, InventoryOut
+from app.db.schemas.schemas import BaristaOut, BaristaIn, ManagerOut, InventoryOut, InventoryIn
 
 router = APIRouter()
 
@@ -28,12 +28,12 @@ async def get_inventory_from_db():
     return get_inventory()
 
 @router.post("/baristas")
-async def hire_employee_in_db(employee_data: BaristaOut):
-    return hire_employee(employee_data)
+async def hire_employee_in_db(employee_data: BaristaIn):
+    return hire_employee(employee_data.model_dump())
 
 @router.post("/refill")
-async def refill_db(manager_ssn: str, refill_data: list[InventoryOut]):
-    return refill(manager_ssn, refill_data)
+async def refill_db(refill_data: InventoryIn):
+    return refill(refill_data.model_dump())
 
 # @router.delete("/baristas/{barista_id}")
 # async def delete_barista(barista_id: int):
