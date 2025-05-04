@@ -241,8 +241,7 @@ def delete_employee(ssn):
         db.commit()
         return True
     except Exception as e:
-        print(f"Error deleting employee in query: {e}")
-        return False
+        raise QueryError("Error deleting employee in query", details={"error": str(e)})
 
 def fetch_one_manager(ssn):
     """
@@ -250,7 +249,7 @@ def fetch_one_manager(ssn):
     """
     # validate ssn format
     if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+        raise QueryError("Invalid SSN format. Expected format: XXX-XX-XXXX")
 
     try:
         db = next(get_db())
@@ -261,9 +260,11 @@ def fetch_one_manager(ssn):
             Manager.ownership
         ).join(Manager, Employee.ssn == Manager.ssn).filter(Manager.ssn == ssn).first()
         return result
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error fetching manager in query: {e}")
-        return None
+        raise QueryError("Error fetching manager in query", details={"error": str(e)})
+
 
 ##################################################
 # schedule_barista_shifts(ssn, start_time, end_time, days)
@@ -295,12 +296,12 @@ def schedule_barista_shifts(ssn, start_time=None, end_time=None, days=None):
         # check if barista exists
         barista = db.query(Barista).filter(Barista.ssn == ssn).first()
         if not barista:
-            raise ValueError("Barista does not exist")
+            raise QueryError("Barista does not exist")
 
         # Ensure that if the barista has no shifts scheduled, start_time, end_time, and days cannot be None
         if not barista.start_time and not barista.end_time and not db.query(Day).filter(Day.barista_ssn == ssn).first():
             if not start_time or not end_time or not days:
-                raise ValueError("Barista has no shifts scheduled. Start time, end time, and days cannot be None.")
+                raise QueryError("Barista has no shifts scheduled. Start time, end time, and days cannot be None.")
 
         # update start and end time if provided
         if start_time:
@@ -315,10 +316,11 @@ def schedule_barista_shifts(ssn, start_time=None, end_time=None, days=None):
 
         db.commit()
         return True
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error scheduling barista shifts in query: {e}")
-        return False
-
+        raise QueryError("Error scheduling barista shifts in query", details={"error": str(e)})
+    
 ##################################################
 # change_employee_info(ssn, name, email, salary)
 #
@@ -346,7 +348,7 @@ def change_employee_info(ssn, name=None, email=None, salary=None):
         # fetch employee
         employee = db.query(Employee).filter(Employee.ssn == ssn).first()
         if not employee:
-            raise ValueError("Employee does not exist in database")
+            raise QueryError("Employee does not exist in database")
 
         # update employee information
         if name:
@@ -358,9 +360,10 @@ def change_employee_info(ssn, name=None, email=None, salary=None):
 
         db.commit()
         return True
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error changing employee information in query: {e}")
-        return False
+        raise QueryError("Error changing employee information in query", details={"error": str(e)})
 
 ##################################################
 # INVENTORY MANAGEMENT
@@ -384,7 +387,7 @@ def change_employee_info(ssn, name=None, email=None, salary=None):
 #              were ordered successfully.
 # Returns False if there was an error in the query.
 ##################################################
-def order_inventory_items(manager_ssn, items, total_price):
+def order_inventory_items(manager_ssn, item_name, quantity, total_price):
     """
     Order inventory items from the database.
     """
@@ -393,7 +396,7 @@ def order_inventory_items(manager_ssn, items, total_price):
 
         updated_balance = db.query(Transactions).filter().first().balance - total_price
         if updated_balance < 0:
-            raise ValueError("Insufficient balance to complete order")
+            raise QueryError("Insufficient balance to complete order")
 
         # create new transactions record
         new_transaction = Transactions(
@@ -419,29 +422,29 @@ def order_inventory_items(manager_ssn, items, total_price):
         )
         db.add(new_refill_update)
 
-        for item in items:
-            # check if item exists in inventory
-            inventory_item = db.query(Inventory).filter(Inventory.name == item["item_id"]).first()
-            if not inventory_item:
-                raise ValueError(f"Inventory item '{item['item_id']}' does not exist.")
+        # check if item exists in inventory
+        inventory_item = db.query(Inventory).filter(Inventory.name == item_name).first()
+        if not inventory_item:
+            raise QueryError(f"Inventory item '{item_name}' does not exist.")
 
-            # update stock
-            inventory_item.stock_quantity += item["quantity"]
-            db.update(Inventory).where(Inventory.name == item["item_id"]).values(stock_quantity=inventory_item.stock_quantity)
+        # update stock
+        inventory_item.stock_quantity += quantity
+        db.update(Inventory).where(Inventory.name == item_name).values(stock_quantity=inventory_item.stock_quantity)
 
-            # create new restock record
-            new_restock = Restocks(
-                inventory_name=item["item_id"],
-                refill_id=new_refill.refill_id,
-                refill_quant=item["quantity"]
-            )
-            db.add(new_restock)
+        # create new restock record
+        new_restock = Restocks(
+            inventory_name=item_name,
+            refill_id=new_refill.refill_id,
+            refill_quant=quantity
+        )
+        db.add(new_restock)
 
         db.commit()
         return True
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error ordering inventory items in query: {e}")
-        return False
+        raise QueryError("Error ordering inventory items in query", details={"error": str(e)})
 
 ##################################################
 # fetch_inventory_item(item_id)
@@ -464,9 +467,10 @@ def fetch_inventory_item(item_id):
         # query = db.query(Inventory).filter(Inventory.name == item_id).first()
         return db.query(Inventory).filter(Inventory.name == item_id).first()
     except Exception as e:
-        print(f"Error fetching inventory item in query: {e}")
-        return None
+        raise QueryError("Error fetching inventory item in query", details={"error": str(e)})
 
+##################################################
+# NOT USED IN CURRENT IMPLEMENTATION
 ##################################################
 # add_inventory_item(item_name, unit, price, initial_stock=0)
 #
@@ -491,19 +495,19 @@ def add_inventory_item(item_name, unit, price, initial_stock=0):
     """
     # Validate item_name
     if not item_name or not isinstance(item_name, str):
-        raise ValueError("Invalid item name. Item name cannot be null or empty.")
+        raise QueryError("Invalid item name. Item name cannot be null or empty.")
 
     # Validate unit
     if not unit or not isinstance(unit, str):
-        raise ValueError("Invalid unit. Unit cannot be null.")
+        raise QueryError("Invalid unit. Unit cannot be null.")
 
     # Validate price
     if not isinstance(price, (int, float)) or price <= 0:
-        raise ValueError("Invalid price. Price must be a number greater than 0.")
+        raise QueryError("Invalid price. Price must be a number greater than 0.")
 
     # Validate initial_stock
     if not isinstance(initial_stock, int) or initial_stock < 0:
-        raise ValueError("Invalid initial stock. Initial stock must be a non-negative integer.")
+        raise QueryError("Invalid initial stock. Initial stock must be a non-negative integer.")
 
     try:
         db = next(get_db())
@@ -511,7 +515,7 @@ def add_inventory_item(item_name, unit, price, initial_stock=0):
         # Check if the item already exists in the database
         existing_item = db.query(Inventory).filter(Inventory.name == item_name).first()
         if existing_item:
-            raise ValueError(f"Inventory item '{item_name}' already exists in the database.\n" + 
+            raise QueryError(f"Inventory item '{item_name}' already exists in the database.\n" + 
                              "Database record for this item:\n" +
                              f"Name: {existing_item.name}, Unit: {existing_item.unit}, Price: {existing_item.price}, Stock Quantity: {existing_item.stock_quantity}")
 
@@ -527,10 +531,13 @@ def add_inventory_item(item_name, unit, price, initial_stock=0):
         # Commit the changes
         db.commit()
         return True
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error adding inventory item in query: {e}")
-        return False
+        raise QueryError("Error adding new inventory item in query", details={"error": str(e)})
 
+##################################################
+# NOT USED IN CURRENT IMPLEMENTATION
 ##################################################
 # delete_inventory_item(item_name)
 # Delete an inventory item from the database.
@@ -549,7 +556,7 @@ def delete_inventory_item(item_name):
     """
     # Validate item_name
     if not item_name or not isinstance(item_name, str):
-        raise ValueError("Invalid item name. Item name cannot be null or empty.")
+        raise QueryError("Invalid item name. Item name cannot be null or empty.")
 
     try:
         db = next(get_db())
@@ -557,16 +564,16 @@ def delete_inventory_item(item_name):
         # Check if the item exists in the database
         inventory_item = db.query(Inventory).filter(Inventory.name == item_name).first()
         if not inventory_item:
-            raise ValueError(f"Inventory item '{item_name}' does not exist in the database.")
+            raise QueryError(f"Inventory item '{item_name}' does not exist in the database.")
 
         # Check if the item is used in any recipes
         recipe_usage = db.query(RecipeIngredients).filter(RecipeIngredients.inventory_name == item_name).first()
         if recipe_usage:
-            raise ValueError(f"Inventory item '{item_name}' is currently used in a recipe and cannot be deleted.")
+            raise QueryError(f"Inventory item '{item_name}' is currently used in a recipe and cannot be deleted.")
 
         # Check if the stock quantity is 0
         if inventory_item.stock_quantity > 0:
-            raise ValueError(f"Inventory item '{item_name}' still has stock remaining and cannot be deleted.")
+            raise QueryError(f"Inventory item '{item_name}' still has stock remaining and cannot be deleted.")
 
         # Delete the inventory item
         db.delete(inventory_item)
@@ -574,38 +581,36 @@ def delete_inventory_item(item_name):
         # Commit the changes
         db.commit()
         return True
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error deleting inventory item in query: {e}")
-        return False
+        raise QueryError("Error deleting inventory item in query", details={"error": str(e)})
 
 ##################################################
 # ACCOUNTING REPORTS
 ##################################################
 
-##################################################
-# Generate a sales report for a given date range.
-# The report can be either detailed (verbose) 
-# or simple.
-#
-# Parameters:
-#    - start_date: The start date of the report 
-#                  (format: YYYY-MM-DD).
-#    - end_date: The end date of the report 
-#                (format: YYYY-MM-DD).
-#    - is_verbose: 
-#           - If True, returns a detailed list 
-#             of transactions.
-#           - If False, returns the total revenue.
-#
-# Returns:
-#    - A list of transactions (verbose) or the 
-#      total revenue (simple).
-#    - An empty list (verbose) or 0 (simple) if 
-#      no transactions are found.
-##################################################
 def sales_report(start_date, end_date, is_verbose=True):
     """
     Generate a sales report for a given date range.
+    The report can be either detailed (verbose) 
+    or simple.
+    
+    Parameters:
+        - start_date: The start date of the report 
+                      (format: YYYY-MM-DD).
+        - end_date: The end date of the report 
+                    (format: YYYY-MM-DD).
+        - is_verbose: 
+               - If True, returns a detailed list 
+                 of transactions.
+               - If False, returns the total revenue.
+    
+     Returns:
+        - A list of transactions (verbose) or the 
+          total revenue (simple).
+        - An empty list (verbose) or 0 (simple) if 
+          no transactions are found.
     """
     try:
         db = next(get_db())
@@ -623,11 +628,11 @@ def sales_report(start_date, end_date, is_verbose=True):
             # Return a detailed list of transactions
             return [
                 {
-                    "id": sales.id,
-                    "timestamp": sales.timestamp,
-                    "total_amt": sales.total_amt,
-                    "payment_method": sales.payment_method,
-                    "prepared_by": sales.prepared_by
+                    "id": sale.id,
+                    "timestamp": sale.timestamp,
+                    "total_amt": sale.total_amt,
+                    "payment_method": sale.payment_method,
+                    "prepared_by": sale.prepared_by
                 }
                 for sale in sales
             ]
@@ -637,8 +642,7 @@ def sales_report(start_date, end_date, is_verbose=True):
             num_sales = len(sales)
             return f"Total Revenue: {total_revenue}, Number of Sales: {num_sales}"
     except Exception as e:
-        print(f"Error generating sales report in query: {e}")
-        return [] if is_verbose else 0
+        raise QueryError("Error generating sales report in query", details={"error": str(e)})
 
 ##################################################
 # Generate an report of restock orders for a given date range.
@@ -691,8 +695,7 @@ def refill_report(start_date, end_date, is_verbose=True):
             num_refills = len(refills)
             return f"Total Expense: {total_expense}, Number of Refills: {num_refills}"
     except Exception as e:
-        print(f"Error generating sales report in query: {e}")
-        return [] if is_verbose else 0
+        raise QueryError("Error generating refill report in query", details={"error": str(e)})
 
 ##################################################
 # Generate a balance report for a given date range.
@@ -791,11 +794,7 @@ def balance_report(start_date, end_date, is_verbose=True):
 
             return f"Total Balance: {balance.balance}, Number of Sales: {sales_count}, Number of Refill Orders: {refill_count}"
     except Exception as e:
-        print(f"Error generating balance report in query: {e}")
-        return [] if is_verbose else 0
-
-# Baristas:
-    # Sell drinks     
+        raise QueryError("Error generating balance report in query", details={"error": str(e)})
 
 ##################################################
 # Baristas sell drinks by creating a new order in the database.
@@ -824,7 +823,7 @@ def sell_drinks(barista_ssn, payment_method, order_items, total_price):
             # for each ingredient, reduce the stock quantity in the inventory by what's required in the recipe
             recipe = db.query(Recipe).filter(Recipe.name == item["menu_item"]).first()
             if not recipe:
-                raise ValueError(f"Recipe for '{item['menu_item']}' does not exist.")
+                raise QueryError(f"Recipe for '{item['menu_item']}' does not exist.")
 
             recipe_id= recipe.recipe_id
 
@@ -833,18 +832,16 @@ def sell_drinks(barista_ssn, payment_method, order_items, total_price):
             for ingredient in recipe_ingredients:
                 inventory_item = db.query(Inventory).filter(Inventory.name == ingredient.inventory_name).first()
                 if not inventory_item:
-                    raise ValueError(f"Inventory item '{ingredient.inventory_name}' does not exist.")
+                    raise QueryError(f"Inventory item '{ingredient.inventory_name}' does not exist.")
 
                 # confirm the ingredients are in stock
                 if inventory_item.stock_quantity < ingredient.quantity * item["item_quant"]:
-                    
-                    return f"Not enough stock for '{ingredient.inventory_name}'. Required: {ingredient.quantity * item['item_quant']}, Available: {inventory_item.stock_quantity}"
-                    #return None
+                    raise QueryError(f"Not enough {ingredient.inventory_name} in stock to make {item['item_quant']} {recipe.recipe_name}.\n" + 
+                                     "Required: {ingredient.quantity * item['item_quant']}, Available: {inventory_item.stock_quantity}")                    
                 
                 # reduce the stock quantity in the inventory by what's required in the recipe
                 inventory_item.stock_quantity -= ingredient.quantity * item["item_quant"]
                 db.update(Inventory).where(Inventory.name == ingredient.inventory_name).values(stock_quantity=inventory_item.stock_quantity)
-
 
         # get the new balance
         updated_balance = db.query(Transactions).filter().first().balance + total_price
@@ -888,9 +885,10 @@ def sell_drinks(barista_ssn, payment_method, order_items, total_price):
 
         db.commit()
         return order_id
+    except QueryError as e:
+        raise e
     except Exception as e:
-        print(f"Error selling drinks in query: {e}")
-        return None
+        raise QueryError("Error selling drinks in query", details={"error": str(e)})
 
 def fetch_menu_item(item_name):
     """
@@ -901,9 +899,8 @@ def fetch_menu_item(item_name):
         # query = db.query(MenuItem).filter(MenuItem.name == item_name).first()
         return db.query(MenuItem).filter(MenuItem.name == item_name).first()
     except Exception as e:
-        print(f"Error fetching menu item in query: {e}")
-        return None
-
+        raise QueryError("Error fetching menu item in query", details={"error": str(e)})
+    
 # fetch baristas
 # reduce inventory for each order
 # fetch manager

@@ -4,7 +4,7 @@ from app.db.queries import (
     add_manager, update_manager_ownership, delete_employee,
     add_employee, schedule_barista_shifts, change_employee_info,
     fetch_inventory, fetch_inventory_item, order_inventory_items,
-    sales_report, refills_report, balance_report, sell_drinks,
+    sales_report, refill_report, balance_report, sell_drinks,
     fetch_menu_item)
 import re
 from fastapi import HTTPException
@@ -45,7 +45,6 @@ def get_inventory():
     """
     try:
         inventory = fetch_inventory()
-        print(f"Fetched inventory: ", inventory)
         return inventory
     except Exception as e:
         raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
@@ -114,16 +113,16 @@ def hire_employee(employee_data, isManager=False):
         if not isinstance(isManager, bool):
             raise ServiceError("Invalid isManager format. isManager must be a boolean value")
 
-        result = add_employee(employee_data)
-        print(f"Added employee: ", result)
+        add_emplpyee_result = add_employee(employee_data)
+        result = f"Added employee {employee_data['name']}: {add_emplpyee_result}"
         if isManager:
             new_manager = add_manager(employee_data['ssn'])
-            print(f"Added manager: ", new_manager)
+            result += f"\nAdded manager {employee_data['name']}: {new_manager}"
 
             managers = fetch_managers()
             ownership = 100 / len(managers) if managers else 0
             update_manager_ownership(ownership)
-            print(f"Updated manager ownership to {ownership}%")
+            result += f"\nUpdated manager ownership to {ownership}% for all managers."
 
         return result
     except ServiceError as e:
@@ -143,7 +142,6 @@ def get_baristas():
     """
     try:
         baristas = fetch_baristas()
-        print(f"Fetched baristas: ",baristas)
         return baristas
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -162,7 +160,6 @@ def get_managers():
     """
     try:
         managers = fetch_managers()
-        print(f"Fetched managers: ",managers)
         return managers
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -196,7 +193,6 @@ def fire_employee(ssn):
             ownership = 100 / len(managers) if managers else 0
             update_manager_ownership(ownership)
 
-        print(f"Fired employee with SSN {ssn}: ",result)
         return result
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -247,8 +243,7 @@ def update_schedule(ssn, start_time=None, end_time=None, days_working=None):
                 raise ServiceError(f"Invalid day format: {day}.")
 
         result = schedule_barista_shifts(ssn, start_time, end_time, days_working)
-        print(f"Updated schedule for employee with SSN {ssn}: ", result)
-        return result
+        return f"Updated schedule for employee with SSN {ssn}: {result}"
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -274,26 +269,25 @@ def update_employee_info(ssn, name=None, email=None, salary=None):
     """
     Update the information of an employee by SSN.
     """
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
-    # validate name format
-    if name and (not isinstance(name, str) or not re.match(r'^[a-zA-Z\s]+$', name)):
-        raise ServiceError("Invalid name format. Name should only contain letters and spaces")
-
-    # validate email format
-    if email and (not isinstance(email, str) or not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', email)):
-        raise ServiceError("Invalid email format")
-
-    # validate salary format
-    if salary and (not isinstance(salary, (int, float)) or salary < 0):
-        raise ServiceError("Invalid salary format. Salary must be a positive number")
-
     try:
+        # validate ssn format
+        if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
+            raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+        # validate name format
+        if name and (not isinstance(name, str) or not re.match(r'^[a-zA-Z\s]+$', name)):
+            raise ServiceError("Invalid name format. Name should only contain letters and spaces")
+
+        # validate email format
+        if email and (not isinstance(email, str) or not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', email)):
+            raise ServiceError("Invalid email format")
+
+        # validate salary format
+        if salary and (not isinstance(salary, (int, float)) or salary < 0):
+            raise ServiceError("Invalid salary format. Salary must be a positive number")
+
         result = change_employee_info(ssn, name, email, salary)
-        print(f"Updated info for employee with SSN {ssn}: ", result)
-        return result
+        return f"Updated info for employee with SSN {ssn}: {result}"
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -319,45 +313,37 @@ def update_employee_info(ssn, name=None, email=None, salary=None):
 #   - False if not successful
 #   - None if error occurred
 ##################################################
-def refill(manager_ssn, items):
+def refill(refill_data):
     """
     Refill an inventory item.
     """
     try:
+        # break refill_data into manager_ssn, item_name, and quantity
+        manager_ssn = refill_data['manager_ssn']
+        item_name = refill_data['item_name']
+        quantity = refill_data['quantity']
+
         # validate manager_ssn format
         if not isinstance(manager_ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', manager_ssn):
             raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
 
         # validate items format
-        if not isinstance(items, list) or not all(
-            isinstance(item, dict) and 
-                'item_id' in item and 
-                'quantity' in item 
-            for item in items
-        ):
-            raise ServiceError("Invalid items format. Expected a list of item IDs and quantities.")
 
-        for item_id in items:
-            if not isinstance(item_id, str):
-                raise ServiceError("Invalid item_id format. Expected a string.")
-        for quantity in items:
-            if not isinstance(quantity, int) or quantity <= 0:
-                raise ServiceError("Invalid quantity format. Expected a positive integer")
+        if not isinstance(item_name, str):
+            raise ServiceError("Invalid item_id format. Expected a string.")
+        if not isinstance(quantity, int) or quantity <= 0:
+            raise ServiceError("Invalid quantity format. Expected a positive integer")
 
-        total_price = 0
-        for item in items:
-            item_id = item['item_id']
-            quantity = item['quantity']
-            # Fetch the price of the item from the database
-            item_data = fetch_inventory_item(item_id)
-            if not item_data:
-                raise ServiceError(f"Item with ID {item_id} not found in inventory")
-            price = item_data['price']
-            total_price += price * quantity
+        # Fetch the price of the item from the database
+        item_data = fetch_inventory_item(item_name)
+        if not item_data:
+            raise ServiceError(f"{item_name} not found in inventory")
 
-        result = order_inventory_items(manager_ssn, items, total_price)
-        print(f"Refilled item with ID {item_id}: ", result)
-        return result
+        price = item_data['price']
+        total_price += price * quantity
+
+        result = order_inventory_items(manager_ssn, item_name, quantity, total_price)
+        return f"Restocked {quantity} of {item_name} by manager with SSN {manager_ssn}: {result}"
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -377,7 +363,6 @@ def refill(manager_ssn, items):
 #   - None if not found
 #   - None if error occurred
 ##################################################
-
 def get_inventory_item(item_id):
     """
     Fetch an inventory item by ID.
@@ -387,9 +372,9 @@ def get_inventory_item(item_id):
         if not isinstance(item_id, str):
             raise ServiceError("Invalid item_id format. Expected a positive integer")
 
-        result = fetch_inventory_item(item_id)
-        print(f"Fetched inventory item with ID {item_id}: ", result)
-        return result
+        item = fetch_inventory_item(item_id)
+
+        return item
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -444,16 +429,17 @@ def run_sales_report(start_date, end_date, isVerbose=True):
         if not isinstance(isVerbose, bool):
             raise ServiceError("Invalid isVerbose format. isVerbose must be a boolean value")
 
-        result = sales_report(start_date, end_date, isVerbose)
-        print(f"Generated sales report from {start_date} to {end_date}: ", result)
-        return result
+        report = sales_report(start_date, end_date, isVerbose)
+
+        print(f"Generated sales report from {start_date} to {end_date}: ", report)
+        return report
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ###################################################
-# refills_report(start_date, end_date, isVerbose=True)
+# refill_report(start_date, end_date, isVerbose=True)
 #
 # Generates a refills report for a given date range.
 # The report includes the total refills amount and
@@ -476,7 +462,7 @@ def run_sales_report(start_date, end_date, isVerbose=True):
 #       A string which contains the total expenses and
 #       the number of refill orders placed.
 #   - None if error occurred
-def get_refills_reports(start_date, end_date, isVerbose=True):
+def get_refill_reports(start_date, end_date, isVerbose=True):
     """
     Generate a refills report for a given date range.
     """
@@ -496,9 +482,9 @@ def get_refills_reports(start_date, end_date, isVerbose=True):
         if not isinstance(isVerbose, bool):
             raise ServiceError("Invalid isVerbose format. isVerbose must be a boolean value")
 
-        result = refills_report(start_date, end_date, isVerbose)
-        print(f"Generated refills report from {start_date} to {end_date}: ", result)
-        return result
+        report = refill_report(start_date, end_date, isVerbose)
+        print(f"Generated refills report from {start_date} to {end_date}: ", report)
+        return report
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -554,16 +540,15 @@ def get_balance_report(start_date, end_date, isVerbose=True):
         if not isinstance(isVerbose, bool):
             raise ServiceError("Invalid isVerbose format. isVerbose must be a boolean value")
 
-        result = balance_report(start_date, end_date, isVerbose)
-        print(f"Generated balance report from {start_date} to {end_date}: ", result)
-        return result
+        report = balance_report(start_date, end_date, isVerbose)
+        print(f"Generated balance report from {start_date} to {end_date}: ", report)
+        return report
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
-
 def place_customer_orders(barista_ssn, payment_method, order_data):
     """
     Place customer orders.
