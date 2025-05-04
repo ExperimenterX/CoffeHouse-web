@@ -24,6 +24,9 @@ class OrderSchema(BaseModel):
 class BaristaOut(BaseModel):
     name: str
     ssn: str
+    email: str
+    salary: float
+    days_working: List[str]
     start_time: time
     end_time: time
 
@@ -69,7 +72,6 @@ class Employee(BaseModel):
     salary: float
 
     model_config = ConfigDict(from_attributes=True)
-
 
 class Manager(BaseModel):
     ssn: str
@@ -196,5 +198,73 @@ class OrderUpdate(BaseModel):
 class RefillUpdate(BaseModel):
     trans_id: int
     refill_id: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+class SimpleReportParams(BaseModel):
+    start_date: datetime
+    end_date: datetime
+    isVerbose: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
+
+class VerboseReportParams(BaseModel):
+    start_date: datetime
+    end_date: datetime
+    isVerbose: bool = True
+
+    model_config = ConfigDict(from_attributes=True)
+
+class OrderItem(BaseModel):
+    item_name: str
+    quantity: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+class OrderIn(BaseModel):
+    barista_ssn: str
+    payment_method: Literal["Cash", "Card"]
+    order_info: List[OrderItem]  # List of dictionaries with item name and 
+
+    model_config = ConfigDict(from_attributes=True)
+
+class SalesReportInfo(BaseModel):
+    order_id: int
+    timestamp: datetime
+    total_amt: float
+    payment_method: str
+    prepared_by: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+class SalesReportOut(BaseModel):
+    report: list[SalesReportInfo]
+
+    model_config = ConfigDict(from_attributes=True)
+
+class RefillReportInfo(BaseModel):
+    refill_id: int
+    timestamp: datetime
+    total_amt: float
+    placed_by: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+class RefillReportOut(BaseModel):
+    report: list[RefillReportInfo]
+
+    model_config = ConfigDict(from_attributes=True)
+
+class BalanceReportInfo(BaseModel):
+    type: str
+    trans_id: int
+    timestamp: datetime
+    total_amt: float
+    balance: float
+
+    model_config = ConfigDict(from_attributes=True)
+
+class BalanceReportOut(BaseModel):
+    report: list[BalanceReportInfo]
 
     model_config = ConfigDict(from_attributes=True)
