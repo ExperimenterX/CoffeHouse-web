@@ -821,9 +821,9 @@ def sell_drinks(barista_ssn, payment_method, order_items, total_price):
             # remove the recipe ingredients from the inventory
             # find the recipe for the menu item, then the ingredients for that receipe
             # for each ingredient, reduce the stock quantity in the inventory by what's required in the recipe
-            recipe = db.query(Recipe).filter(Recipe.name == item["menu_item"]).first()
+            recipe = db.query(Recipe).filter(Recipe.name == item["item_name"]).first()
             if not recipe:
-                raise QueryError(f"Recipe for '{item['menu_item']}' does not exist.")
+                raise QueryError(f"Recipe for '{item['item_name']}' does not exist.")
 
             recipe_id= recipe.recipe_id
 
@@ -835,12 +835,12 @@ def sell_drinks(barista_ssn, payment_method, order_items, total_price):
                     raise QueryError(f"Inventory item '{ingredient.inventory_name}' does not exist.")
 
                 # confirm the ingredients are in stock
-                if inventory_item.stock_quantity < ingredient.quantity * item["item_quant"]:
-                    raise QueryError(f"Not enough {ingredient.inventory_name} in stock to make {item['item_quant']} {recipe.recipe_name}.\n" + 
-                                     "Required: {ingredient.quantity * item['item_quant']}, Available: {inventory_item.stock_quantity}")                    
+                if inventory_item.stock_quantity < ingredient.quantity * item["quantity"]:
+                    raise QueryError(f"Not enough {ingredient.inventory_name} in stock to make {item['quantity']} {recipe.recipe_name}.\n" + 
+                                     f"Required: {ingredient.quantity * item['quantity']}, Available: {inventory_item.stock_quantity}")                    
                 
                 # reduce the stock quantity in the inventory by what's required in the recipe
-                inventory_item.stock_quantity -= ingredient.quantity * item["item_quant"]
+                inventory_item.stock_quantity -= ingredient.quantity * item["quantity"]
                 db.update(Inventory).where(Inventory.name == ingredient.inventory_name).values(stock_quantity=inventory_item.stock_quantity)
 
         # get the new balance
@@ -878,8 +878,8 @@ def sell_drinks(barista_ssn, payment_method, order_items, total_price):
             # Create a new customer_order record
             customer_order = CustomerOrder(
                 order_id=order_id,
-                menu_item=item["menu_item"],
-                item_quant=item["item_quant"]
+                menu_item=item["item_name"],
+                item_quant=item["quantity"]
             )
             db.add(customer_order)
 

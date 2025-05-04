@@ -8,6 +8,7 @@ from app.db.queries import (
     fetch_menu_item)
 import re
 from fastapi import HTTPException
+from app.db.schemas.schemas import OrderItem
 # from app.db import dbclient
 
 class ServiceError(Exception):
@@ -549,11 +550,16 @@ def get_balance_report(start_date, end_date, isVerbose=True):
         raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
-def place_customer_orders(barista_ssn, payment_method, order_data):
+def place_customer_orders(order_data):
     """
     Place customer orders.
     """
     try:
+        # break order_data into barista_ssn, payment_method, and order_data
+        barista_ssn = order_data['barista_ssn']
+        payment_method = order_data['payment_method']
+        order_info = order_data['order_info']
+
         # validate barista_ssn format
         if not isinstance(barista_ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', barista_ssn):
             raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
@@ -563,35 +569,35 @@ def place_customer_orders(barista_ssn, payment_method, order_data):
             raise ServiceError("Invalid payment_method format. Expected 'Cash' or 'Card'")
 
         # validate order_data format
-        if not isinstance(order_data, list) or not all(
-            isinstance(item, dict) and 
-                'menu_item' in item and 
-                'quantity' in item 
-            for item in order_data
+        if not isinstance(order_info, list) or not all(
+            isinstance(item_info, OrderItem) and 
+                'item_name' in item_info and 
+                'quantity' in item_info
+            for item_info in order_data
         ):
             raise ServiceError("Invalid order_data format. Expected a list of item IDs and quantities.")
 
-        for menu_item in order_data:
-            if not isinstance(menu_item, str):
+        for item_name in order_info:
+            if not isinstance(item_name, str):
                 raise ServiceError("Invalid item_id format. Expected a string.")
-        for quantity in order_data:
+        for quantity in order_info:
             if not isinstance(quantity, int) or quantity <= 0:
                 raise ServiceError("Invalid quantity format. Expected a positive integer")
 
         total_price = 0
-        for item in order_data:
-            menu_item = item['menu_item']
+        for item in order_info:
+            menu_item = item['item_name']
             quantity = item['quantity']
             
             # Fetch the price of the item from the database
             item_data = fetch_menu_item(menu_item)
             if not item_data:
-                raise ServiceError(f"Item with ID {menu_item} not found in menu")
+                raise ServiceError(f"{menu_item} not found in menu")
             
             price = item_data['price']
             total_price += price * quantity
 
-        result = sell_drinks(barista_ssn, payment_method, order_data, total_price)
+        result = sell_drinks(barista_ssn, payment_method, order_info, total_price)
         print(f"Placed customer orders by barista with SSN {barista_ssn}: ", result)
         return result
     except ServiceError as e:

@@ -73,6 +73,23 @@ class InventoryIn(BaseModel):
     class Config:
         from_attributes = True
 
+class OrderItem(BaseModel):
+    item_name: str
+    quantity: int
+
+    class Config:
+        from_attributes = True
+
+class OrderIn(BaseModel):
+    barista_ssn: str
+    payment_method: Literal["Cash", "Card"]
+    order_info: List[OrderItem]  # List of dictionaries with item name and 
+
+    class Config:
+        from_attributes = True
+
+
+
 class Employee(BaseModel):
     ssn: SSN
     name: str
