@@ -31,7 +31,7 @@ class Manager(Base):
     ownership = Column(Numeric(5, 2), nullable=True)
 
     __table_args__ = (
-        CheckConstraint("ownership >= 0 AND ownership <= 100", name="check_ownership_range")
+        CheckConstraint("ownership >= 0 AND ownership <= 100", name="check_ownership_range"),
     )
 
 class Barista(Base):
@@ -42,7 +42,7 @@ class Barista(Base):
     end_time = Column(Time, nullable=True)
 
     __table_args__ = (
-        CheckConstraint("barista_level >= 1 AND barista_level <= 5", name="check_barista_level_range")
+        CheckConstraint("barista_level >= 1 AND barista_level <= 5", name="check_barista_level_range"),
     )
 
 class Day(Base):
@@ -95,7 +95,7 @@ class Promotion(Base):
     description = Column(Text, nullable=True)
 
     __table_args__ = (
-        CheckConstraint('discount >= 0 AND discount <= 100', name='check_discount_range')
+        CheckConstraint('discount >= 0 AND discount <= 100', name='check_discount_range'),
     )
 
 class PromoWindow(Base):
@@ -136,7 +136,7 @@ class Inventory(Base):
     stock_quantity = Column(Integer, nullable=False)
 
     __table_args__ = (
-        CheckConstraint('price >= 0', name='check_price_non_negative')
+        CheckConstraint('price >= 0', name='check_price_non_negative'),
     )
 
 class RecipeIngredients(Base):
@@ -174,7 +174,7 @@ class Transactions(Base):
     balance = Column(Numeric(7, 2), nullable=True)
 
     __table_args__ = (
-        CheckConstraint("type IN ('refill', 'order')", name="check_transaction_type")
+        CheckConstraint("type IN ('refill', 'order')", name="check_transaction_type"),
     )
 
 class OrderUpdate(Base):
