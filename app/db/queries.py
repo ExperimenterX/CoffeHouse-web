@@ -439,6 +439,18 @@ def order_inventory_items(manager_ssn, items, total_price):
         print(f"Error ordering inventory items in query: {e}")
         return False
 
+##################################################
+# fetch_inventory_item(item_id)
+#
+# Fetches a single inventory item from the database.
+#
+# Parameters:
+#   item_id should be a string.
+#
+# Returns the inventory item if found.
+# Returns None if there was an error in the query.
+##################################################
+
 def fetch_inventory_item(item_id):
     """
     Fetch a single inventory item from the database.
@@ -591,21 +603,6 @@ def sales_report(start_date, end_date, is_verbose=True):
     """
     Generate a sales report for a given date range.
     """
-    # Validate date formats
-    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
-    if not re.match(date_pattern, start_date):
-        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
-    if not re.match(date_pattern, end_date):
-        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
-
-    # Validate date range
-    if start_date > end_date:
-        raise ValueError("start_date must be less than or equal to end_date.")
-
-    # Validate is_verbose
-    if not isinstance(is_verbose, bool):
-        raise ValueError("is_verbose must be a boolean.")
-
     try:
         db = next(get_db())
 
@@ -631,8 +628,10 @@ def sales_report(start_date, end_date, is_verbose=True):
                 for sale in sales
             ]
         else:
-            # Return the total revenue
-            return sum(sale.total_amt for sale in sales)
+            # Return the total revenue, number of sales
+            total_revenue = sum(sale.total_amt for sale in sales)
+            num_sales = len(sales)
+            return f"Total Revenue: {total_revenue}, Number of Sales: {num_sales}"
     except Exception as e:
         print(f"Error generating sales report in query: {e}")
         return [] if is_verbose else 0
@@ -655,51 +654,38 @@ def sales_report(start_date, end_date, is_verbose=True):
 #             of date range.
 #
 ##################################################
-def restocks_report(start_date, end_date, is_verbose=True):
+def refill_report(start_date, end_date, is_verbose=True):
     """
     Generate a report of restock orders for a given date range.
     """
-    # Validate date formats
-    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
-    if not re.match(date_pattern, start_date):
-        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
-    if not re.match(date_pattern, end_date):
-        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
-
-    # Validate date range
-    if start_date > end_date:
-        raise ValueError("start_date must be less than or equal to end_date.")
-
-    # Validate is_verbose
-    if not isinstance(is_verbose, bool):
-        raise ValueError("is_verbose must be a boolean.")
-
     try:
         db = next(get_db())
 
         # Query transactions within the date range
-        restocks = db.query(Refill).filter(
+        refills = db.query(Refill).filter(
             Refill.timestamp >= start_date,
             Refill.timestamp <= end_date
         ).all()
 
-        if not restocks:
+        if not refills:
             return [] if is_verbose else 0
 
         if is_verbose:
             # Return a detailed list of transactions
             return [
                 {
-                    "id": restocks.id,
-                    "timestamp": restocks.timestamp,
-                    "total_amt": restocks.total_amt,
-                    "prepared_by": restocks.placed_by
+                    "id": refill.id,
+                    "timestamp": refill.timestamp,
+                    "total_amt": refill.total_amt,
+                    "placed_by": refill.placed_by
                 }
-                for restock in restocks
+                for refill in refills
             ]
         else:
-            # Return the total revenue
-            return sum(restocks.total_amt for restock in restocks)
+            # Return the summary
+            total_expense = sum(refill.total_amt for refill in refills)
+            num_refills = len(refills)
+            return f"Total Expense: {total_expense}, Number of Refills: {num_refills}"
     except Exception as e:
         print(f"Error generating sales report in query: {e}")
         return [] if is_verbose else 0
@@ -731,21 +717,6 @@ def balance_report(start_date, end_date, is_verbose=True):
     """
     Generate a balance report for a given date range.
     """
-    # Validate date formats
-    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
-    if not re.match(date_pattern, start_date):
-        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
-    if not re.match(date_pattern, end_date):
-        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
-
-    # Validate date range
-    if start_date > end_date:
-        raise ValueError("start_date must be less than or equal to end_date.")
-
-    # Validate is_verbose
-    if not isinstance(is_verbose, bool):
-        raise ValueError("is_verbose must be a boolean.")
-
     try:
         db = next(get_db())
 
@@ -801,11 +772,20 @@ def balance_report(start_date, end_date, is_verbose=True):
             return combined_report
         else:
             # Fetch the total balance at the end of the date range
+            # count of sales
+            sales_count = db.query(Order).filter(
+                Order.timestamp >= start_date,
+                Order.timestamp <= end_date
+            ).count()
+            refill_count = db.query(Refill).filter(
+                Refill.timestamp >= start_date,
+                Refill.timestamp <= end_date
+            ).count()
             balance = db.query(Transactions).filter(
                 Transactions.timestamp <= end_date
             ).order_by(Transactions.timestamp.desc()).first()
 
-            return balance.balance if balance else 0
+            return f"Total Balance: {balance.balance}, Number of Sales: {sales_count}, Number of Refill Orders: {refill_count}"
     except Exception as e:
         print(f"Error generating balance report in query: {e}")
         return [] if is_verbose else 0

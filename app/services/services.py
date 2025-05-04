@@ -3,7 +3,8 @@ from app.db.queries import (
     fetch_menu_items, fetch_baristas, fetch_managers, 
     add_manager, update_manager_ownership, delete_employee,
     add_employee, schedule_barista_shifts, change_employee_info,
-    fetch_inventory, fetch_inventory_item, order_inventory_items)
+    fetch_inventory, fetch_inventory_item, order_inventory_items,
+    sales_report, refills_report, balance_report)
 import re
 # from app.db import dbclient
 
@@ -292,7 +293,22 @@ def update_employee_info(ssn, name=None, email=None, salary=None):
 # INVENTORY MANAGEMENT FUNCTIONS
 ##################################################
 
-# refill()
+##################################################
+# refill(manager_ssn, items)
+#
+# Refill an inventory item.
+#
+# Parameters:
+#   - manager_ssn (str): The SSN of the manager.
+#   - items (list): A list of dictionaries containing
+#     the item ID and quantity to refill.
+#     Example: [{'item_id': 'item1', 'quantity': 10}, {'item_id': 'item2', 'quantity': 5}]
+#
+# Returns:
+#   - True if the refill was successful
+#   - False if not successful
+#   - None if error occurred
+##################################################
 def refill(manager_ssn, items):
     """
     Refill an inventory item.
@@ -333,6 +349,21 @@ def refill(manager_ssn, items):
         print(f"Error refilling item with ID {item_id}: {e}")
         return None
 
+##################################################
+# get_inventory_item(item_id)
+#
+# Returns an inventory item by ID.
+#
+# Parameters:
+#   - item_id (str): The ID of the inventory item.
+#     Example: 'item1'
+#
+# Returns:
+#   - The inventory item if found
+#   - None if not found
+#   - None if error occurred
+##################################################
+
 def get_inventory_item(item_id):
     """
     Fetch an inventory item by ID.
@@ -349,14 +380,139 @@ def get_inventory_item(item_id):
         print(f"Error fetching inventory item with ID {item_id}: {e}")
         return None
 
-# def delete_barista_by_id(barista_id):
-#     """
-#     Delete a barista by ID.
-#     """
-#     try:
-#         result = delete_barista(barista_id)
-#         print(f"Deleted barista with ID {barista_id}: ",result)
-#         return result
-#     except Exception as e:
-#         print(f"Error deleting barista with ID {barista_id}: {e}")
-#         return None
+##################################################
+# ACCOUNTING RECORD FUNCTIONS
+##################################################
+
+##################################################
+# sales_report(start_date, end_date, isVerbose=True)
+#
+# Generates a sales report for a given date range.
+# The report includes the total sales amount and
+# the number of items sold.
+#
+# Parameters:
+#   - start_date (str): The start date of the report.
+#       Expected format: YYYY-MM-DD.
+#   - end_date (str): The end date of the report.
+#       Expected format: YYYY-MM-DD.
+#   - isVerbose (bool): If True, prints the full report.
+#       If False, prints a simple report.
+#       Default is True.
+#
+# Returns:
+#   - if isVerbose is True:
+#       A dictionary containing the total sales amount,
+#       the number of items sold, and a list of sales records.
+#   - if isVerbose is False:
+#       A string which contains the total sales amount and
+#       the number of items sold.
+#   - None if error occurred
+##################################################
+def run_sales_report(start_date, end_date, isVerbose=True):
+    """
+    Generate a sales report for a given date range.
+    """
+
+    # Validate date formats
+    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+    if not re.match(date_pattern, start_date):
+        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+    if not re.match(date_pattern, end_date):
+        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+    # Validate date range
+    if start_date > end_date:
+        raise ValueError("start_date must be less than or equal to end_date.")
+
+    # Validate isVerbose format
+    if not isinstance(isVerbose, bool):
+        raise ValueError("Invalid isVerbose format. isVerbose must be a boolean value")
+
+    try:
+        result = sales_report(start_date, end_date, isVerbose)
+        print(f"Generated sales report from {start_date} to {end_date}: ", result)
+        return result
+    except Exception as e:
+        print(f"Error generating sales report: {e}")
+        return None
+
+###################################################
+# refills_report(start_date, end_date, isVerbose=True)
+#
+# Generates a refills report for a given date range.
+# The report includes the total refills amount and
+# the number of items refilled.
+#
+# Parameters:
+#   - start_date (str): The start date of the report.
+#       Expected format: YYYY-MM-DD.
+#   - end_date (str): The end date of the report.
+#       Expected format: YYYY-MM-DD.
+#   - isVerbose (bool): If True, prints the full report.
+#       If False, prints a simple report.
+#       Default is True.
+#
+# Returns:
+#   - if isVerbose is True:
+#       A dictionary containing the total refills amount,
+#       the number of items refilled, and a list of refills records.
+#   - if isVerbose is False:
+#       A string which contains the total expenses and
+#       the number of refill orders placed.
+#   - None if error occurred
+def get_refills_reports(start_date, end_date, isVerbose=True):
+    """
+    Generate a refills report for a given date range.
+    """
+
+    # Validate date formats
+    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+    if not re.match(date_pattern, start_date):
+        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+    if not re.match(date_pattern, end_date):
+        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+    # Validate date range
+    if start_date > end_date:
+        raise ValueError("start_date must be less than or equal to end_date.")
+
+    # Validate isVerbose format
+    if not isinstance(isVerbose, bool):
+        raise ValueError("Invalid isVerbose format. isVerbose must be a boolean value")
+
+    try:
+        result = refills_report(start_date, end_date, isVerbose)
+        print(f"Generated refills report from {start_date} to {end_date}: ", result)
+        return result
+    except Exception as e:
+        print(f"Error generating refills report: {e}")
+        return None
+
+def get_balance_report(start_date, end_date, isVerbose=True):
+    """
+    Generate a balance report for a given date range.
+    """
+
+    # Validate date formats
+    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+    if not re.match(date_pattern, start_date):
+        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+    if not re.match(date_pattern, end_date):
+        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+    # Validate date range
+    if start_date > end_date:
+        raise ValueError("start_date must be less than or equal to end_date.")
+
+    # Validate isVerbose format
+    if not isinstance(isVerbose, bool):
+        raise ValueError("Invalid isVerbose format. isVerbose must be a boolean value")
+
+    try:
+        result = balance_report(start_date, end_date, isVerbose)
+        print(f"Generated balance report from {start_date} to {end_date}: ", result)
+        return result
+    except Exception as e:
+        print(f"Error generating balance report: {e}")
+        return None
