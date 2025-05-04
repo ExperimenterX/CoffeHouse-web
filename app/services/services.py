@@ -65,6 +65,11 @@ def get_inventory():
 #   - employee_data (dict): A dictionary containing 
 #     the employee's information. Should include
 #     'ssn', 'name', 'email', and 'salary'.
+#   - isManager (bool): If True, the employee is a manager.
+#       Default is False.
+#       If True, the manager's ownership is updated.
+#       to be equal among all managers.
+#     NOT IMPLEMENTED IN CURRENT VERSION.
 ##################################################
 def hire_employee(employee_data, isManager=False):
     """
@@ -201,6 +206,8 @@ def fire_employee(ssn):
         raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
 
 ##################################################
+# NOT UTILIZED IN CURRENT VERSION
+##################################################
 # update_schedule(ssn, start_time, end_time, days_working)
 #
 # Update the schedule of an employee by SSN.
@@ -219,7 +226,6 @@ def fire_employee(ssn):
 #   - False if not updated
 #   - None if error occurred
 ##################################################
-
 def update_schedule(ssn, start_time=None, end_time=None, days_working=None):
     """
     Update the schedule of an employee by SSN.
@@ -266,11 +272,17 @@ def update_schedule(ssn, start_time=None, end_time=None, days_working=None):
 #   - False if not updated
 #   - None if error occurred
 ##################################################
-def update_employee_info(ssn, name=None, email=None, salary=None):
+def update_employee_info(employee_data):
     """
     Update the information of an employee by SSN.
     """
     try:
+        # break employee_data into ssn, name, email, and salary
+        ssn = employee_data['ssn']
+        name = employee_data.get('name')
+        email = employee_data.get('email')
+        salary = employee_data.get('salary')
+
         # validate ssn format
         if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
             raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
@@ -410,11 +422,16 @@ def get_inventory_item(item_id):
 #       the number of items sold.
 #   - None if error occurred
 ##################################################
-def run_sales_report(start_date, end_date, isVerbose=True):
+def run_sales_report(report_params):
     """
     Generate a sales report for a given date range.
     """
     try:
+        # break report_params into start_date, end_date, and isVerbose
+        start_date = report_params['start_date']
+        end_date = report_params['end_date']
+        isVerbose = report_params['isVerbose']
+
         # Validate date formats
         date_pattern = r'^\d{4}-\d{2}-\d{2}$'
         if not re.match(date_pattern, start_date):
@@ -463,11 +480,16 @@ def run_sales_report(start_date, end_date, isVerbose=True):
 #       A string which contains the total expenses and
 #       the number of refill orders placed.
 #   - None if error occurred
-def get_refill_reports(start_date, end_date, isVerbose=True):
+def get_refill_reports(report_params):
     """
     Generate a refills report for a given date range.
     """
     try:
+        # break report_params into start_date, end_date, and isVerbose
+        start_date = report_params['start_date']
+        end_date = report_params['end_date']
+        isVerbose = report_params['isVerbose']
+
         # Validate date formats
         date_pattern = r'^\d{4}-\d{2}-\d{2}$'
         if not re.match(date_pattern, start_date):
@@ -520,12 +542,16 @@ def get_refill_reports(start_date, end_date, isVerbose=True):
 #       number of refill orders placed.
 #   - None if error occurred
 ####################################################
-def get_balance_report(start_date, end_date, isVerbose=True):
+def get_balance_report(report_params):
     """
     Generate a balance report for a given date range.
     """
-
     try:
+        # break report_params into start_date, end_date, and isVerbose
+        start_date = report_params['start_date']
+        end_date = report_params['end_date']
+        isVerbose = report_params['isVerbose']
+        
         # Validate date formats
         date_pattern = r'^\d{4}-\d{2}-\d{2}$'
         if not re.match(date_pattern, start_date):

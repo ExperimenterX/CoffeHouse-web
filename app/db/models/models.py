@@ -92,19 +92,21 @@ class Promotion(Base):
     promo_id = Column(Integer, primary_key=True, autoincrement=True)
     discount = Column(Numeric(4, 2), nullable=False)
     day = Column(String(10), nullable=True)
+    start_time = Column(Time, nullable=True)
+    end_time = Column(Time, nullable=True)
     description = Column(Text, nullable=True)
 
     __table_args__ = (
         CheckConstraint('discount >= 0 AND discount <= 100', name='check_discount_range'),
     )
 
-class PromoWindow(Base):
-    __tablename__ = "promo_window"
+# class PromoWindow(Base):
+#     __tablename__ = "promo_window"
 
-    promo_id = Column(Integer, ForeignKey('promotion.promo_id'), primary_key=True)
-    start_time = Column(Time, nullable=True)
-    end_time = Column(Time, nullable=True)
-    day = Column(String(10), nullable=True)
+#     promo_id = Column(Integer, ForeignKey('promotion.promo_id'), primary_key=True)
+#     start_time = Column(Time, nullable=True)
+#     end_time = Column(Time, nullable=True)
+#     day = Column(String(10), nullable=True)
 
 class PromotedMenuItems(Base):
     __tablename__ = "promoted_menu_items"

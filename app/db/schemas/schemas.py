@@ -68,6 +68,20 @@ class InventoryOut(BaseModel):
     class Config:
         from_attributes = True
 
+class SimpleReportParams(BaseModel):
+    start_date: datetime
+    end_date: datetime
+    isVerbose: bool = False
+    class Config:
+        from_attributes = True
+
+class VerboseReportParams(BaseModel):
+    start_date: datetime
+    end_date: datetime
+    isVerbose: bool = True
+    class Config:
+        from_attributes = True
+
 class InventoryIn(BaseModel):
     manager_ssn: str
     item_name: str
@@ -100,6 +114,52 @@ class Employee(BaseModel):
     class Config:
         from_attributes = True
 
+class SalesReportInfo(BaseModel):
+    order_id: int
+    timestamp: datetime
+    total_amt: float
+    payment_method: str
+    prepared_by: str
+
+    class Config:
+        from_attributes = True
+
+class SalesReportOut(BaseModel):
+    report: list[SalesReportInfo]
+
+    class Config:
+        from_attributes = True
+
+class RefillReportInfo(BaseModel):
+    refill_id: int
+    timestamp: datetime
+    total_amt: float
+    placed_by: str
+
+    class Config:
+        from_attributes = True
+
+class RefillReportOut(BaseModel):
+    report: list[RefillReportInfo]
+
+    class Config:
+        from_attributes = True
+
+class BalanceReportInfo(BaseModel):
+    type: str
+    trans_id: int
+    timestamp: datetime
+    total_amt: float
+    balance: float
+
+    class Config:
+        from_attributes = True
+
+class BalanceReportOut(BaseModel):
+    report: list[BalanceReportInfo]
+
+    class Config:
+        from_attributes = True
 
 class Manager(BaseModel):
     ssn: SSN

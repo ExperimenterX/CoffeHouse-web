@@ -766,7 +766,7 @@ def balance_report(start_date, end_date, is_verbose=True):
         if is_verbose:
             # Fetch sales report
             sales = db.query(
-                Order.id.label("id"),
+                Transactions.trans_id.label("trans_id"),
                 Order.timestamp.label("timestamp"),
                 Order.total_amt.label("total_amt"),
                 Transactions.balance.label("balance")
@@ -780,7 +780,7 @@ def balance_report(start_date, end_date, is_verbose=True):
 
             # Fetch restocks report
             restocks = db.query(
-                Refill.id.label("id"),
+                Transactions.trans_id.label("trans_id"),
                 Refill.timestamp.label("timestamp"),
                 Refill.total_amt.label("total_amt"),
                 Transactions.balance.label("balance")
@@ -795,14 +795,14 @@ def balance_report(start_date, end_date, is_verbose=True):
             # Combine sales and restocks into a single detailed list
             combined_report = [
                 { "type:": "sale",
-                  "id": sale.id,
+                  "trans_id": sale.trans_id,
                   "timestamp": sale.timestamp,
                   "total_amt": sale.total_amt,
                   "balance": sale.balance }
                 for sale in sales
             ] + [
                 { "type:": "refill",
-                  "id": restock.id,
+                  "trans_id": restock.trans_id,
                   "timestamp": restock.timestamp,
                   "total_amt": restock.total_amt,
                   "balance": restock.balance }
