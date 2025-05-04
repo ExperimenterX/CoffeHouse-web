@@ -198,20 +198,56 @@ def update_manager_ownership(ownership):
 def fetch_baristas():
     """
     Fetch baristas from the database.
+    Returns:
+        A list of dictionaries, where each dictionary contains:
+        - name: str
+        - ssn: str
+        - email: str
+        - salary: float
+        - days_working: List[str]
+        - start_time: time
+        - end_time: time
     """
     try:
         db = next(get_db())
-        # query = db.query(Barista).all()
-        result = db.query(
+
+        # Fetch baristas and their working days
+        baristas = db.query(
             Employee.name,
             Employee.ssn,
+            Employee.email,
+            Employee.salary,
             Barista.start_time,
             Barista.end_time
         ).join(Barista, Employee.ssn == Barista.ssn).all()
+
+        # Fetch days for each barista
+        days_by_barista = db.query(Day.barista_ssn, Day.day).all()
+
+        # Group days by barista SSN
+        days_working = {}
+        for day in days_by_barista:
+            if day.barista_ssn not in days_working:
+                days_working[day.barista_ssn] = []
+            days_working[day.barista_ssn].append(day.day)
+
+        # Combine barista data with their working days
+        result = []
+        for barista in baristas:
+            result.append({
+                "name": barista.name,
+                "ssn": barista.ssn,
+                "email": barista.email,
+                "salary": barista.salary,
+                "days_working": days_working.get(barista.ssn, []),
+                "start_time": barista.start_time,
+                "end_time": barista.end_time
+            })
+
         return result
     except Exception as e:
-        raise QueryError("Error fetching baristas in query", details={"error": str(e)})    
-
+        raise QueryError("Error fetching baristas in query", details={"error": str(e)})
+    
 ##################################################
 # delete_employee(ssn)
 #

@@ -30,6 +30,9 @@ class OrderSchema(BaseModel):
 class BaristaOut(BaseModel):
     name: str
     ssn: str
+    email: str
+    salary: float
+    days_working: List[str]
     start_time: time
     end_time: time
 
@@ -88,10 +91,8 @@ class OrderIn(BaseModel):
     class Config:
         from_attributes = True
 
-
-
 class Employee(BaseModel):
-    ssn: SSN
+    ssn: str
     name: str
     email: EmailStr
     salary: float
