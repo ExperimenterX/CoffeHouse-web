@@ -4,9 +4,17 @@ from app.db.queries import (
     add_manager, update_manager_ownership, delete_employee,
     add_employee, schedule_barista_shifts, change_employee_info,
     fetch_inventory, fetch_inventory_item, order_inventory_items,
-    sales_report, refills_report, balance_report)
+    sales_report, refills_report, balance_report, sell_drinks,
+    fetch_menu_item)
 import re
+from flask import jsonify
 # from app.db import dbclient
+
+class ServiceError(Exception):
+    """Custom exception for service errors."""
+    def __init__(self, message, details=None):
+        super().__init__(message)
+        self.details = details
 
 ##################################################
 # get_menu_items()
@@ -22,9 +30,11 @@ def get_menu_items():
         menu_items = fetch_menu_items()
         print(f"Fetched menu items: ", menu_items)
         return menu_items
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error fetching menu items: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+
 ##################################################
 # get_inventory()
 #
@@ -39,10 +49,10 @@ def get_inventory():
         inventory = fetch_inventory()
         print(f"Fetched inventory: ", inventory)
         return inventory
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error fetching inventory: {e}")
-        return None
-
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 ##################################################
 # EMPLOYEE MANAGEMENT FUNCTIONS
 ##################################################
@@ -63,51 +73,50 @@ def hire_employee(employee_data, isManager=False):
     """
     Add a new employee to the database.
     """
-
-    # validate employee_data
-    required_keys = ['ssn', 'name', 'email', 'salary',
-                     'days_working', 'start_time', 'end_time']
-    
-    for key in required_keys:
-        if key not in employee_data:
-            raise ValueError(f"Missing required key: {key}")
-
-    # validate ssn format
-    if not isinstance(employee_data['ssn'], str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', employee_data['ssn']):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
-    # validate name format
-    if not isinstance(employee_data['name'], str) or not re.match(r'^[a-zA-Z\s]+$', employee_data['name']):
-        raise ValueError("Invalid name format. Name should only contain letters and spaces")
-
-    # validate email format
-    if not isinstance(employee_data['email'], str) or not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', employee_data['email']):
-        raise ValueError("Invalid email format")
-
-    #validate salary format
-    if not isinstance(employee_data['salary'], (int, float)) or employee_data['salary'] < 0:
-        raise ValueError("Invalid salary format. Salary must be a positive number")
-
-    # validate days_working format
-    if not isinstance(employee_data['days_working'], list):
-        raise ValueError("Invalid days_working format. Expected a list of strings")
-
-    for day in employee_data['days_working']:
-        if not isinstance(day, str) or day not in(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']):
-            raise ValueError(f"Invalid day format: {day}.")
-        
-    # validate start_time and end_time format
-    time_format = r'^(0[0-9]|1[0-2]):[0-5][0-9] (AM|PM)$'
-    if not isinstance(employee_data['start_time'], str) or not re.match(time_format, employee_data['start_time']):
-        raise ValueError("Invalid start_time format. Expected format: HH:MM AM/PM")
-    if not isinstance(employee_data['end_time'], str) or not re.match(time_format, employee_data['end_time']):
-        raise ValueError("Invalid end_time format. Expected format: HH:MM AM/PM")
-
-    # validate isManager format
-    if not isinstance(isManager, bool):
-        raise ValueError("Invalid isManager format. isManager must be a boolean value")
-
     try:
+        # validate employee_data
+        required_keys = ['ssn', 'name', 'email', 'salary',
+                        'days_working', 'start_time', 'end_time']
+        
+        for key in required_keys:
+            if key not in employee_data:
+                raise ServiceError(f"Missing required key: {key}")
+
+        # validate ssn format
+        if not isinstance(employee_data['ssn'], str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', employee_data['ssn']):
+            raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+        # validate name format
+        if not isinstance(employee_data['name'], str) or not re.match(r'^[a-zA-Z\s]+$', employee_data['name']):
+            raise ServiceError("Invalid name format. Name should only contain letters and spaces")
+
+        # validate email format
+        if not isinstance(employee_data['email'], str) or not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', employee_data['email']):
+            raise ServiceError("Invalid email format")
+
+        #validate salary format
+        if not isinstance(employee_data['salary'], (int, float)) or employee_data['salary'] < 0:
+            raise ServiceError("Invalid salary format. Salary must be a positive number")
+
+        # validate days_working format
+        if not isinstance(employee_data['days_working'], list):
+            raise ServiceError("Invalid days_working format. Expected a list of strings")
+
+        for day in employee_data['days_working']:
+            if not isinstance(day, str) or day not in(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']):
+                raise ServiceError(f"Invalid day format: {day}.")
+            
+        # validate start_time and end_time format
+        time_format = r'^(0[0-9]|1[0-2]):[0-5][0-9] (AM|PM)$'
+        if not isinstance(employee_data['start_time'], str) or not re.match(time_format, employee_data['start_time']):
+            raise ServiceError("Invalid start_time format. Expected format: HH:MM AM/PM")
+        if not isinstance(employee_data['end_time'], str) or not re.match(time_format, employee_data['end_time']):
+            raise ServiceError("Invalid end_time format. Expected format: HH:MM AM/PM")
+
+        # validate isManager format
+        if not isinstance(isManager, bool):
+            raise ServiceError("Invalid isManager format. isManager must be a boolean value")
+
         result = add_employee(employee_data)
         print(f"Added employee: ", result)
         if isManager:
@@ -120,9 +129,10 @@ def hire_employee(employee_data, isManager=False):
             print(f"Updated manager ownership to {ownership}%")
 
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error adding employee: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ##################################################
 # get_baristas()
@@ -138,9 +148,10 @@ def get_baristas():
         baristas = fetch_baristas()
         print(f"Fetched baristas: ",baristas)
         return baristas
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error fetching baristas: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ##################################################
 # get_managers()
@@ -156,9 +167,10 @@ def get_managers():
         managers = fetch_managers()
         print(f"Fetched managers: ",managers)
         return managers
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error fetching managers: {e}")
-        return None    
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ###################################################
 # fire_employee(ssn)
@@ -171,15 +183,14 @@ def fire_employee(ssn):
     """
     Fire an employee by SSN.
     """
-
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
-    managers = fetch_managers()
-    isManager = any(manager['ssn'] == ssn for manager in managers)
-
     try:
+        # validate ssn format
+        if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
+            raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+        managers = fetch_managers()
+        isManager = any(manager['ssn'] == ssn for manager in managers)
+
         # db = next(dbclient.get_db())
         result = delete_employee(ssn)
 
@@ -190,9 +201,10 @@ def fire_employee(ssn):
 
         print(f"Fired employee with SSN {ssn}: ",result)
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error firing employee with SSN {ssn}: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ##################################################
 # update_schedule(ssn, start_time, end_time, days_working)
@@ -218,32 +230,33 @@ def update_schedule(ssn, start_time=None, end_time=None, days_working=None):
     """
     Update the schedule of an employee by SSN.
     """
-    # validate ssn format
-    if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
-    # validate start_time and end_time format
-    time_format = r'^(0[0-9]|1[0-2]):[0-5][0-9] (AM|PM)$'
-    if start_time and not re.match(time_format, start_time):
-        raise ValueError("Invalid start_time format. Expected format: HH:MM AM/PM")
-    if end_time and not re.match(time_format, end_time):
-        raise ValueError("Invalid end_time format. Expected format: HH:MM AM/PM")
-
-    # validate days_working format
-    if days_working and not isinstance(days_working, list):
-        raise ValueError("Invalid days_working format. Expected a list of strings")
-
-    for day in days_working:
-        if not isinstance(day, str) or day not in(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']):
-            raise ValueError(f"Invalid day format: {day}.")
-
     try:
+        # validate ssn format
+        if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
+            raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+        # validate start_time and end_time format
+        time_format = r'^(0[0-9]|1[0-2]):[0-5][0-9] (AM|PM)$'
+        if start_time and not re.match(time_format, start_time):
+            raise ServiceError("Invalid start_time format. Expected format: HH:MM AM/PM")
+        if end_time and not re.match(time_format, end_time):
+            raise ServiceError("Invalid end_time format. Expected format: HH:MM AM/PM")
+
+        # validate days_working format
+        if days_working and not isinstance(days_working, list):
+            raise ServiceError("Invalid days_working format. Expected a list of strings")
+
+        for day in days_working:
+            if not isinstance(day, str) or day not in(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']):
+                raise ServiceError(f"Invalid day format: {day}.")
+
         result = schedule_barista_shifts(ssn, start_time, end_time, days_working)
         print(f"Updated schedule for employee with SSN {ssn}: ", result)
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error updating schedule for employee with SSN {ssn}: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ##################################################
 # update_info(ssn, name=None, email=None, salary=None)
@@ -267,27 +280,28 @@ def update_employee_info(ssn, name=None, email=None, salary=None):
     """
     # validate ssn format
     if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+        raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
 
     # validate name format
     if name and (not isinstance(name, str) or not re.match(r'^[a-zA-Z\s]+$', name)):
-        raise ValueError("Invalid name format. Name should only contain letters and spaces")
+        raise ServiceError("Invalid name format. Name should only contain letters and spaces")
 
     # validate email format
     if email and (not isinstance(email, str) or not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$', email)):
-        raise ValueError("Invalid email format")
+        raise ServiceError("Invalid email format")
 
     # validate salary format
     if salary and (not isinstance(salary, (int, float)) or salary < 0):
-        raise ValueError("Invalid salary format. Salary must be a positive number")
+        raise ServiceError("Invalid salary format. Salary must be a positive number")
 
     try:
         result = change_employee_info(ssn, name, email, salary)
         print(f"Updated info for employee with SSN {ssn}: ", result)
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error updating info for employee with SSN {ssn}: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ##################################################
 # INVENTORY MANAGEMENT FUNCTIONS
@@ -313,24 +327,27 @@ def refill(manager_ssn, items):
     """
     Refill an inventory item.
     """
-    # validate manager_ssn format
-    if not isinstance(manager_ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', manager_ssn):
-        raise ValueError("Invalid SSN format. Expected format: XXX-XX-XXXX")
-
-    # validate items format
-    if not isinstance(items, list) or not all(
-        isinstance(item, dict) and 'item_id' in item and 'quantity' in item for item in items
-    ):
-        raise ValueError("Invalid items format. Expected a list of item IDs and quantities.")
-
-    for item_id in items:
-        if not isinstance(item_id, str):
-            raise ValueError("Invalid item_id format. Expected a string.")
-    for quantity in items:
-        if not isinstance(quantity, int) or quantity <= 0:
-            raise ValueError("Invalid quantity format. Expected a positive integer")
-
     try:
+        # validate manager_ssn format
+        if not isinstance(manager_ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', manager_ssn):
+            raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+        # validate items format
+        if not isinstance(items, list) or not all(
+            isinstance(item, dict) and 
+                'item_id' in item and 
+                'quantity' in item 
+            for item in items
+        ):
+            raise ServiceError("Invalid items format. Expected a list of item IDs and quantities.")
+
+        for item_id in items:
+            if not isinstance(item_id, str):
+                raise ServiceError("Invalid item_id format. Expected a string.")
+        for quantity in items:
+            if not isinstance(quantity, int) or quantity <= 0:
+                raise ServiceError("Invalid quantity format. Expected a positive integer")
+
         total_price = 0
         for item in items:
             item_id = item['item_id']
@@ -338,16 +355,17 @@ def refill(manager_ssn, items):
             # Fetch the price of the item from the database
             item_data = fetch_inventory_item(item_id)
             if not item_data:
-                raise ValueError(f"Item with ID {item_id} not found in inventory")
+                raise ServiceError(f"Item with ID {item_id} not found in inventory")
             price = item_data['price']
             total_price += price * quantity
 
         result = order_inventory_items(manager_ssn, items, total_price)
         print(f"Refilled item with ID {item_id}: ", result)
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error refilling item with ID {item_id}: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ##################################################
 # get_inventory_item(item_id)
@@ -368,17 +386,18 @@ def get_inventory_item(item_id):
     """
     Fetch an inventory item by ID.
     """
-    # validate item_id format
-    if not isinstance(item_id, str):
-        raise ValueError("Invalid item_id format. Expected a positive integer")
-
     try:
+        # validate item_id format
+        if not isinstance(item_id, str):
+            raise ServiceError("Invalid item_id format. Expected a positive integer")
+
         result = fetch_inventory_item(item_id)
         print(f"Fetched inventory item with ID {item_id}: ", result)
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error fetching inventory item with ID {item_id}: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ##################################################
 # ACCOUNTING RECORD FUNCTIONS
@@ -413,29 +432,29 @@ def run_sales_report(start_date, end_date, isVerbose=True):
     """
     Generate a sales report for a given date range.
     """
-
-    # Validate date formats
-    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
-    if not re.match(date_pattern, start_date):
-        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
-    if not re.match(date_pattern, end_date):
-        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
-
-    # Validate date range
-    if start_date > end_date:
-        raise ValueError("start_date must be less than or equal to end_date.")
-
-    # Validate isVerbose format
-    if not isinstance(isVerbose, bool):
-        raise ValueError("Invalid isVerbose format. isVerbose must be a boolean value")
-
     try:
+        # Validate date formats
+        date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+        if not re.match(date_pattern, start_date):
+            raise ServiceError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+        if not re.match(date_pattern, end_date):
+            raise ServiceError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+        # Validate date range
+        if start_date > end_date:
+            raise ServiceError("start_date must be less than or equal to end_date.")
+
+        # Validate isVerbose format
+        if not isinstance(isVerbose, bool):
+            raise ServiceError("Invalid isVerbose format. isVerbose must be a boolean value")
+
         result = sales_report(start_date, end_date, isVerbose)
         print(f"Generated sales report from {start_date} to {end_date}: ", result)
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error generating sales report: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
 ###################################################
 # refills_report(start_date, end_date, isVerbose=True)
@@ -465,54 +484,136 @@ def get_refills_reports(start_date, end_date, isVerbose=True):
     """
     Generate a refills report for a given date range.
     """
-
-    # Validate date formats
-    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
-    if not re.match(date_pattern, start_date):
-        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
-    if not re.match(date_pattern, end_date):
-        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
-
-    # Validate date range
-    if start_date > end_date:
-        raise ValueError("start_date must be less than or equal to end_date.")
-
-    # Validate isVerbose format
-    if not isinstance(isVerbose, bool):
-        raise ValueError("Invalid isVerbose format. isVerbose must be a boolean value")
-
     try:
+        # Validate date formats
+        date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+        if not re.match(date_pattern, start_date):
+            raise ServiceError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+        if not re.match(date_pattern, end_date):
+            raise ServiceError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+        # Validate date range
+        if start_date > end_date:
+            raise ServiceError("start_date must be less than or equal to end_date.")
+
+        # Validate isVerbose format
+        if not isinstance(isVerbose, bool):
+            raise ServiceError("Invalid isVerbose format. isVerbose must be a boolean value")
+
         result = refills_report(start_date, end_date, isVerbose)
         print(f"Generated refills report from {start_date} to {end_date}: ", result)
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error generating refills report: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
 
+####################################################
+# balance_report(start_date, end_date, isVerbose=True)
+#
+# Generates a balance report for a given date range.
+# The report includes the total balance amount and
+# both the number of items sold and the number of
+# refill orders placed.
+#
+# Parameters:
+#   - start_date (str): The start date of the report.
+#       Expected format: YYYY-MM-DD.
+#   - end_date (str): The end date of the report.
+#       Expected format: YYYY-MM-DD.
+#   - isVerbose (bool): If True, prints the full report.
+#       If False, prints a simple report.
+#       Default is True.
+#
+# Returns:
+#   - if isVerbose is True:
+#       A dictionary containing the total balance
+#       amount, the number of items sold, the number 
+#       of refill orders placed, and a list of sales 
+#       and refills records.
+#   - if isVerbose is False:
+#       A string which contains the total balance 
+#       amount, the number of items sold, and the 
+#       number of refill orders placed.
+#   - None if error occurred
+####################################################
 def get_balance_report(start_date, end_date, isVerbose=True):
     """
     Generate a balance report for a given date range.
     """
 
-    # Validate date formats
-    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
-    if not re.match(date_pattern, start_date):
-        raise ValueError("Invalid start_date format. Expected format: YYYY-MM-DD.")
-    if not re.match(date_pattern, end_date):
-        raise ValueError("Invalid end_date format. Expected format: YYYY-MM-DD.")
-
-    # Validate date range
-    if start_date > end_date:
-        raise ValueError("start_date must be less than or equal to end_date.")
-
-    # Validate isVerbose format
-    if not isinstance(isVerbose, bool):
-        raise ValueError("Invalid isVerbose format. isVerbose must be a boolean value")
-
     try:
+        # Validate date formats
+        date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+        if not re.match(date_pattern, start_date):
+            raise ServiceError("Invalid start_date format. Expected format: YYYY-MM-DD.")
+        if not re.match(date_pattern, end_date):
+            raise ServiceError("Invalid end_date format. Expected format: YYYY-MM-DD.")
+
+        # Validate date range
+        if start_date > end_date:
+            raise ServiceError("start_date must be less than or equal to end_date.")
+
+        # Validate isVerbose format
+        if not isinstance(isVerbose, bool):
+            raise ServiceError("Invalid isVerbose format. isVerbose must be a boolean value")
+
         result = balance_report(start_date, end_date, isVerbose)
         print(f"Generated balance report from {start_date} to {end_date}: ", result)
         return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
     except Exception as e:
-        print(f"Error generating balance report: {e}")
-        return None
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500
+
+##################################################
+
+def place_customer_orders(barista_ssn, payment_method, order_data):
+    """
+    Place customer orders.
+    """
+    try:
+        # validate barista_ssn format
+        if not isinstance(barista_ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', barista_ssn):
+            raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
+
+        # validate payment_method format
+        if payment_method not in ["Cash", "Card"]:
+            raise ServiceError("Invalid payment_method format. Expected 'Cash' or 'Card'")
+
+        # validate order_data format
+        if not isinstance(order_data, list) or not all(
+            isinstance(item, dict) and 
+                'menu_item' in item and 
+                'quantity' in item 
+            for item in order_data
+        ):
+            raise ServiceError("Invalid order_data format. Expected a list of item IDs and quantities.")
+
+        for menu_item in order_data:
+            if not isinstance(menu_item, str):
+                raise ServiceError("Invalid item_id format. Expected a string.")
+        for quantity in order_data:
+            if not isinstance(quantity, int) or quantity <= 0:
+                raise ServiceError("Invalid quantity format. Expected a positive integer")
+
+        total_price = 0
+        for item in order_data:
+            menu_item = item['menu_item']
+            quantity = item['quantity']
+            
+            # Fetch the price of the item from the database
+            item_data = fetch_menu_item(menu_item)
+            if not item_data:
+                raise ServiceError(f"Item with ID {menu_item} not found in menu")
+            
+            price = item_data['price']
+            total_price += price * quantity
+
+        result = sell_drinks(barista_ssn, payment_method, order_data, total_price)
+        print(f"Placed customer orders by barista with SSN {barista_ssn}: ", result)
+        return result
+    except ServiceError as e:
+        return jsonify({"error": str(e), "details": e.details}), 400
+    except Exception as e:
+        return jsonify({"error": "An unexpected error occurred", "details": str(e)}), 500

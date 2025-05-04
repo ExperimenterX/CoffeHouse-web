@@ -6,7 +6,7 @@ from app.db.models.models import (
     # Inventory
     MenuItem, Inventory, RecipeIngredients,
     # Finances
-    Transactions,  Order, Refill, Restocks, RefillUpdate)
+    Transactions,  Order, Refill, Restocks, RefillUpdate, CustomerOrder, OrderUpdate, Recipe)
 from app.db.dbclient import get_db
 from sqlalchemy import func
 
@@ -807,93 +807,97 @@ def balance_report(start_date, end_date, is_verbose=True):
 #   - The order ID if successful.
 #   - None if there was an error.
 ##################################################
-def sell_drinks(barista_ssn, payment_method, order_items):
+def sell_drinks(barista_ssn, payment_method, order_items, total_price):
     """
-    Baristas sell drinks by creating a new order in the database.
-
-    Parameters:
-    - barista_ssn: The SSN of the barista who prepared the order.
-    - payment_method: The payment method used for the order (e.g., "Cash", "Card").
-    - order_items: A list of dictionaries, where each dictionary contains:
-        - menu_item: The name of the menu item ordered.
-        - item_quant: The quantity of the menu item ordered.
-
-    Returns:
-    - The order ID if successful.
-    - None if there was an error.
+    Sell drinks by creating a new order in the database.
     """
-    # Validate barista_ssn format
-    if not isinstance(barista_ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', barista_ssn):
-        raise ValueError("Invalid barista SSN format. Expected format: XXX-XX-XXXX.")
-
-    # Validate payment_method
-    if payment_method not in ["Cash", "Card"]:
-        raise ValueError("Invalid payment method. Must be 'Cash' or 'Card'.")
-
-    # Validate order_items
-    if not isinstance(order_items, list) or not all(
-        isinstance(item, dict) and "menu_item" in item and "item_quant" in item for item in order_items
-    ):
-        raise ValueError("Invalid order_items format. Must be a list of dictionaries with 'menu_item' and 'item_quant'.")
-
     try:
         db = next(get_db())
 
-        # Create a new order
+        for item in order_items:
+            # remove the recipe ingredients from the inventory
+            # find the recipe for the menu item, then the ingredients for that receipe
+            # for each ingredient, reduce the stock quantity in the inventory by what's required in the recipe
+            recipe = db.query(Recipe).filter(Recipe.name == item["menu_item"]).first()
+            if not recipe:
+                raise ValueError(f"Recipe for '{item['menu_item']}' does not exist.")
+
+            recipe_id= recipe.recipe_id
+
+            recipe_ingredients = db.query(RecipeIngredients).filter(RecipeIngredients.recipe_id == recipe_id).all()
+
+            for ingredient in recipe_ingredients:
+                inventory_item = db.query(Inventory).filter(Inventory.name == ingredient.inventory_name).first()
+                if not inventory_item:
+                    raise ValueError(f"Inventory item '{ingredient.inventory_name}' does not exist.")
+
+                # confirm the ingredients are in stock
+                if inventory_item.stock_quantity < ingredient.quantity * item["item_quant"]:
+                    
+                    return f"Not enough stock for '{ingredient.inventory_name}'. Required: {ingredient.quantity * item['item_quant']}, Available: {inventory_item.stock_quantity}"
+                    #return None
+                
+                # reduce the stock quantity in the inventory by what's required in the recipe
+                inventory_item.stock_quantity -= ingredient.quantity * item["item_quant"]
+                db.update(Inventory).where(Inventory.name == ingredient.inventory_name).values(stock_quantity=inventory_item.stock_quantity)
+
+
+        # get the new balance
+        updated_balance = db.query(Transactions).filter().first().balance + total_price
+
+        # create new transaction record
+        new_transaction = Transactions(
+            type="order",
+            timestamp=func.now(),
+            balance=updated_balance
+        )
+        db.add(new_transaction)
+        transaction_id = new_transaction.trans_id
+
+        # create new order record
         new_order = Order(
             timestamp=func.now(),
-            total_amt=0.01,  # Initialize with a small value, will be updated later
+            total_amt=total_price,
             payment_method=payment_method,
             prepared_by=barista_ssn
         )
         db.add(new_order)
-        db.commit()  # Commit to generate the order ID
+
+        # Get the order ID of the newly created order
         order_id = new_order.id
 
-        # Create customer orders and calculate total amount
-        total_amt = 0
-        for item in order_items:
-            menu_item = db.query(MenuItem).filter(MenuItem.name == item["menu_item"]).first()
-            if not menu_item:
-                raise ValueError(f"Menu item '{item['menu_item']}' does not exist.")
+        new_order_update = OrderUpdate(
+            trans_id=transaction_id,
+            order_id=order_id
+        )
+        db.add(new_order_update)
 
-            # Add customer order
-            customer_order = Transactions(
+        # Add each item to the order
+        for item in order_items:
+            # Create a new customer_order record
+            customer_order = CustomerOrder(
                 order_id=order_id,
                 menu_item=item["menu_item"],
                 item_quant=item["item_quant"]
             )
             db.add(customer_order)
 
-            # Calculate total amount
-            total_amt += menu_item.price * item["item_quant"]
-
-            # Reduce inventory based on the recipe
-            recipe_ingredients = db.query(RecipeIngredients).filter(
-                RecipeIngredients.menu_item == item["menu_item"]
-            ).all()
-            for ingredient in recipe_ingredients:
-                inventory_item = db.query(Inventory).filter(Inventory.name == ingredient.inventory_name).first()
-                if not inventory_item:
-                    raise ValueError(f"Inventory item '{ingredient.inventory_name}' does not exist.")
-                if inventory_item.stock_quantity < ingredient.quantity * item["item_quant"]:
-                    raise ValueError(f"Not enough stock for inventory item '{ingredient.inventory_name}'.")
-                inventory_item.stock_quantity -= ingredient.quantity * item["item_quant"]
-
-        # Update the total amount in the order
-        new_order.total_amt = total_amt
-
-        # Update the balance in the transactions table
-        balance = db.query(Transactions).filter(Transactions.type == "balance").first()
-        if not balance:
-            raise ValueError("Balance record does not exist.")
-        balance.balance += total_amt
-
-        # Commit all changes
         db.commit()
         return order_id
     except Exception as e:
-        print(f"Error processing order in query: {e}")
+        print(f"Error selling drinks in query: {e}")
+        return None
+
+def fetch_menu_item(item_name):
+    """
+    Fetch a single menu item from the database.
+    """
+    try:
+        db = next(get_db())
+        # query = db.query(MenuItem).filter(MenuItem.name == item_name).first()
+        return db.query(MenuItem).filter(MenuItem.name == item_name).first()
+    except Exception as e:
+        print(f"Error fetching menu item in query: {e}")
         return None
 
 # fetch baristas
