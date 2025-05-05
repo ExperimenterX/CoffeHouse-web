@@ -9,6 +9,7 @@ from app.db.models.models import (
     Transactions,  Order, Refill, Restocks, RefillUpdate, CustomerOrder, OrderUpdate, Recipe)
 from app.db.dbclient import get_db
 from sqlalchemy import func
+from decimal import Decimal
 
 class QueryError(Exception):
     """Custom exception for query errors."""
@@ -85,6 +86,8 @@ def add_employee(employee_data):
         new_employee = Employee(**employee_table)
         db.add(new_employee)
 
+        db.flush()
+
         barista_table = {
             'ssn': employee_data['ssn'],
             'start_time': employee_data['start_time'],
@@ -93,6 +96,8 @@ def add_employee(employee_data):
         # Add employee to the barista table
         new_barista = Barista(**barista_table)
         db.add(new_barista)
+
+        db.flush()
 
         for day in employee_data['days_working']:
             new_day = Day(barista_ssn=employee_data['ssn'], day=day)
@@ -103,7 +108,7 @@ def add_employee(employee_data):
     except QueryError as e:
         raise e
     except Exception as e:
-        raise QueryError("Error adding employee in query", details={"error": str(e)})
+        raise QueryError("Error adding employee in query error"+str(e))
 
 ##################################################
 # add_manager(ssn)
@@ -277,7 +282,7 @@ def delete_employee(ssn):
         db.commit()
         return True
     except Exception as e:
-        raise QueryError("Error deleting employee in query", details={"error": str(e)})
+        raise QueryError("Error deleting employee in query"+" error"+str(e))
 
 def fetch_one_manager(ssn):
     """
@@ -430,57 +435,60 @@ def order_inventory_items(manager_ssn, item_name, quantity, total_price):
     try:
         db = next(get_db())
 
-        updated_balance = db.query(Transactions).filter().first().balance - total_price
+        latest = db.query(Transactions).order_by(Transactions.trans_id.desc()).first()
+        updated_balance = (latest.balance if latest else 0) - total_price
         if updated_balance < 0:
             raise QueryError("Insufficient balance to complete order")
 
-        # create new transactions record
+        # Create transaction
         new_transaction = Transactions(
             type="refill",
             timestamp=func.now(),
             balance=updated_balance
         )
         db.add(new_transaction)
+        db.flush()
         transaction_id = new_transaction.trans_id
 
-        # create new refill record
+        # Create refill
         new_refill = Refill(
-            timestamp=func.now(),
             total_amt=total_price,
             placed_by=manager_ssn
         )
         db.add(new_refill)
+        db.flush()
         refill_id = new_refill.refill_id
 
+        # Link transaction and refill
         new_refill_update = RefillUpdate(
-            trans_id = transaction_id,
-            refill_id = refill_id
+            trans_id=transaction_id,
+            refill_id=refill_id
         )
         db.add(new_refill_update)
 
-        # check if item exists in inventory
+        # Update inventory quantity
         inventory_item = db.query(Inventory).filter(Inventory.name == item_name).first()
         if not inventory_item:
             raise QueryError(f"Inventory item '{item_name}' does not exist.")
-
-        # update stock
         inventory_item.stock_quantity += quantity
-        db.update(Inventory).where(Inventory.name == item_name).values(stock_quantity=inventory_item.stock_quantity)
 
-        # create new restock record
+        # Log restock
         new_restock = Restocks(
             inventory_name=item_name,
-            refill_id=new_refill.refill_id,
+            refill_id=refill_id,
             refill_quant=quantity
         )
         db.add(new_restock)
 
         db.commit()
         return True
+
     except QueryError as e:
+        db.rollback()
         raise e
     except Exception as e:
-        raise QueryError("Error ordering inventory items in query", details={"error": str(e)})
+        db.rollback()
+        raise QueryError("Error ordering inventory items in query details=error " + str(e))
 
 ##################################################
 # fetch_inventory_item(item_id)
@@ -854,54 +862,54 @@ def sell_drinks(barista_ssn, payment_method, order_items, total_price):
         db = next(get_db())
 
         for item in order_items:
-            # remove the recipe ingredients from the inventory
-            # find the recipe for the menu item, then the ingredients for that receipe
-            # for each ingredient, reduce the stock quantity in the inventory by what's required in the recipe
-            recipe = db.query(Recipe).filter(Recipe.name == item["item_name"]).first()
+            item_name = item.item_name if hasattr(item, 'item_name') else item['item_name']
+            quantity = item.quantity if hasattr(item, 'quantity') else item['quantity']
+
+            recipe = db.query(Recipe).filter(Recipe.recipe_name == item_name).first()
             if not recipe:
-                raise QueryError(f"Recipe for '{item['item_name']}' does not exist.")
+                raise QueryError(f"Recipe for '{item_name}' does not exist.")
 
-            recipe_id= recipe.recipe_id
-
-            recipe_ingredients = db.query(RecipeIngredients).filter(RecipeIngredients.recipe_id == recipe_id).all()
+            recipe_ingredients = db.query(RecipeIngredients).filter(
+                RecipeIngredients.recipe_id == recipe.recipe_id
+            ).all()
 
             for ingredient in recipe_ingredients:
-                inventory_item = db.query(Inventory).filter(Inventory.name == ingredient.inventory_name).first()
+                inventory_item = db.query(Inventory).filter(
+                    Inventory.name == ingredient.inventory_name
+                ).first()
                 if not inventory_item:
                     raise QueryError(f"Inventory item '{ingredient.inventory_name}' does not exist.")
 
-                # confirm the ingredients are in stock
-                if inventory_item.stock_quantity < ingredient.quantity * item["quantity"]:
-                    raise QueryError(f"Not enough {ingredient.inventory_name} in stock to make {item['quantity']} {recipe.recipe_name}.\n" + 
-                                     f"Required: {ingredient.quantity * item['quantity']}, Available: {inventory_item.stock_quantity}")                    
-                
-                # reduce the stock quantity in the inventory by what's required in the recipe
-                inventory_item.stock_quantity -= ingredient.quantity * item["quantity"]
-                db.update(Inventory).where(Inventory.name == ingredient.inventory_name).values(stock_quantity=inventory_item.stock_quantity)
+                required_quantity = ingredient.quantity * quantity
+                if inventory_item.stock_quantity < required_quantity:
+                    raise QueryError(
+                        f"Not enough {ingredient.inventory_name} in stock to make {quantity} {item_name}. "
+                        f"Required: {required_quantity}, Available: {inventory_item.stock_quantity}"
+                    )
 
-        # get the new balance
-        updated_balance = db.query(Transactions).filter().first().balance + total_price
+                inventory_item.stock_quantity -= required_quantity
 
-        # create new transaction record
+        latest_tx = db.query(Transactions).order_by(Transactions.trans_id.desc()).first()
+        updated_balance = (latest_tx.balance if latest_tx else 0) + Decimal(str(total_price))
+
         new_transaction = Transactions(
             type="order",
             timestamp=func.now(),
             balance=updated_balance
         )
         db.add(new_transaction)
+        db.flush()
         transaction_id = new_transaction.trans_id
 
-        # create new order record
         new_order = Order(
             timestamp=func.now(),
             total_amt=total_price,
-            payment_method=payment_method,
+            payment_method=payment_method.lower(),
             prepared_by=barista_ssn
         )
         db.add(new_order)
-
-        # Get the order ID of the newly created order
-        order_id = new_order.id
+        db.flush()
+        order_id = new_order.order_id
 
         new_order_update = OrderUpdate(
             trans_id=transaction_id,
@@ -909,22 +917,24 @@ def sell_drinks(barista_ssn, payment_method, order_items, total_price):
         )
         db.add(new_order_update)
 
-        # Add each item to the order
         for item in order_items:
-            # Create a new customer_order record
+            item_name = item.item_name if hasattr(item, 'item_name') else item['item_name']
+            quantity = item.quantity if hasattr(item, 'quantity') else item['quantity']
+
             customer_order = CustomerOrder(
                 order_id=order_id,
-                menu_item=item["item_name"],
-                item_quant=item["quantity"]
+                menu_item=item_name,
+                item_quant=quantity
             )
             db.add(customer_order)
 
         db.commit()
         return order_id
+
     except QueryError as e:
         raise e
     except Exception as e:
-        raise QueryError("Error selling drinks in query", details={"error": str(e)})
+        raise QueryError("Error selling drinks in query details=error"+ str(e))
 
 def fetch_menu_item(item_name):
     """

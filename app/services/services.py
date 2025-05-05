@@ -9,6 +9,7 @@ from app.db.queries import (
 import re
 from fastapi import HTTPException
 from app.db.schemas.schemas import OrderItem
+from datetime import time
 # from app.db import dbclient
 
 class ServiceError(Exception):
@@ -76,6 +77,7 @@ def hire_employee(employee_data, isManager=False):
     Add a new employee to the database.
     """
     try:
+        print(f"Adding employee: {employee_data}")
         # validate employee_data
         required_keys = ['ssn', 'name', 'email', 'salary',
                         'days_working', 'start_time', 'end_time']
@@ -109,10 +111,11 @@ def hire_employee(employee_data, isManager=False):
                 raise ServiceError(f"Invalid day format: {day}.")
             
         # validate start_time and end_time format
-        time_format = r'^([01][0-9]|2[0-3]):[0-5][0-9]$'  # 24-hour format: HH:MM
-        if not isinstance(employee_data['start_time'], str) or not re.match(time_format, employee_data['start_time']):
+        # time_format = r'^([01][0-9]|2[0-3]):[0-5][0-9]$'  # 24-hour format: HH:MM
+
+        if not isinstance(employee_data['start_time'], time): # or not re.match(time_format, employee_data['start_time']):
             raise ServiceError("Invalid start_time format. Expected format: HH:MM (24-hour format)")
-        if not isinstance(employee_data['end_time'], str) or not re.match(time_format, employee_data['end_time']):
+        if not isinstance(employee_data['end_time'], time): # or not re.match(time_format, employee_data['end_time']):
             raise ServiceError("Invalid end_time format. Expected format: HH:MM (24-hour format)")
 
         # validate isManager format
@@ -184,13 +187,17 @@ def fire_employee(ssn):
     Fire an employee by SSN.
     """
     try:
+        
         # validate ssn format
         if not isinstance(ssn, str) or not re.match(r'^\d{3}-\d{2}-\d{4}$', ssn):
             raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
 
         managers = fetch_managers()
-        isManager = any(manager['ssn'] == ssn for manager in managers)
-
+        print(f"Fetched managers: ", managers)
+        try:
+            isManager = any(manager[1] == ssn for manager in managers)
+        except Exception as e:
+            print(f"Error checking if employee is a manager: {e}")
         # db = next(dbclient.get_db())
         result = delete_employee(ssn)
 
@@ -203,7 +210,7 @@ def fire_employee(ssn):
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
+        raise HTTPException(status_code=500, detail="An unexpected error occurred: !!!!!!!!!!!!" + str(e))
 
 ##################################################
 # NOT UTILIZED IN CURRENT VERSION
@@ -330,6 +337,7 @@ def refill(refill_data):
     """
     Refill an inventory item.
     """
+    print(f"Refilling inventory: {refill_data}")
     try:
         # break refill_data into manager_ssn, item_name, and quantity
         manager_ssn = refill_data['manager_ssn']
@@ -352,8 +360,9 @@ def refill(refill_data):
         if not item_data:
             raise ServiceError(f"{item_name} not found in inventory")
 
-        price = item_data['price']
-        total_price += price * quantity
+        price = item_data.price
+
+        total_price = price * quantity
 
         result = order_inventory_items(manager_ssn, item_name, quantity, total_price)
         return f"Restocked {quantity} of {item_name} by manager with SSN {manager_ssn}: {result}"
@@ -594,22 +603,26 @@ def place_customer_orders(order_data):
         if payment_method not in ["Cash", "Card"]:
             raise ServiceError("Invalid payment_method format. Expected 'Cash' or 'Card'")
 
+        # print(f"Placing customer orders: {order_info}")
+        # print(f"order_info type: {type(item_info)}")
         # validate order_data format
         if not isinstance(order_info, list) or not all(
-            isinstance(item_info, OrderItem) and 
+            isinstance(item_info, dict) and 
                 'item_name' in item_info and 
                 'quantity' in item_info
-            for item_info in order_data
+            for item_info in order_info
         ):
             raise ServiceError("Invalid order_data format. Expected a list of item IDs and quantities.")
 
-        for item_name in order_info:
-            if not isinstance(item_name, str):
-                raise ServiceError("Invalid item_id format. Expected a string.")
-        for quantity in order_info:
-            if not isinstance(quantity, int) or quantity <= 0:
-                raise ServiceError("Invalid quantity format. Expected a positive integer")
+        for item_info in order_info:
+            item_name = item_info.get('item_name')
+            quantity = item_info.get('quantity')
 
+            if not isinstance(item_name, str):
+                raise ServiceError("Invalid item_name format. Expected a string.")
+            if not isinstance(quantity, int) or quantity <= 0:
+                raise ServiceError("Invalid quantity format. Expected a positive integer.")
+            
         total_price = 0
         for item in order_info:
             menu_item = item['item_name']
@@ -620,7 +633,7 @@ def place_customer_orders(order_data):
             if not item_data:
                 raise ServiceError(f"{menu_item} not found in menu")
             
-            price = item_data['price']
+            price = item_data.price
             total_price += price * quantity
 
         result = sell_drinks(barista_ssn, payment_method, order_info, total_price)

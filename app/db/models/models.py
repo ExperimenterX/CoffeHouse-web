@@ -27,7 +27,7 @@ class Employee(Base):
 class Manager(Base):
     __tablename__ = "manager"
 
-    ssn = Column(String(11), ForeignKey('employee.ssn'), primary_key=True)
+    ssn = Column(String(11), ForeignKey('employee.ssn',ondelete="CASCADE"), primary_key=True)
     ownership = Column(Numeric(5, 2), nullable=True)
 
     __table_args__ = (
@@ -37,32 +37,29 @@ class Manager(Base):
 class Barista(Base):
     __tablename__ = "barista"
 
-    ssn = Column(String(11), ForeignKey('employee.ssn'), primary_key=True)
+    ssn = Column(String(11), ForeignKey('employee.ssn',ondelete="CASCADE"), primary_key=True)
     start_time = Column(Time, nullable=True)
     end_time = Column(Time, nullable=True)
-
-    __table_args__ = (
-        CheckConstraint("barista_level >= 1 AND barista_level <= 5", name="check_barista_level_range"),
-    )
 
 class Day(Base):
     __tablename__ = "day"
 
-    barista_ssn = Column(String(11), ForeignKey('barista.ssn'), primary_key=True)
+    barista_ssn = Column(String(11), ForeignKey('barista.ssn',ondelete="CASCADE"), primary_key=True)
     day = Column(String(10), primary_key=True)
 
 class PaymentMethodEnum(enum.Enum):
-    Cash = "Cash"
-    Card = "Card"
+    Cash = "cash"
+    Credit_Card = "credit_card"
+    Debit_Card = "debit_card"
 
 class Order(Base):
     __tablename__ = "orders"
 
-    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, primary_key=True, index=True)
     timestamp = Column(DateTime, nullable=False)
     total_amt = Column(Float, nullable=False)
     payment_method = Column(Enum(PaymentMethodEnum), nullable=False)
-    prepared_by = Column(String, nullable=False)
+    prepared_by = Column(String,ForeignKey('barista.ssn',ondelete="SET NULL"), nullable=True)
 
 class MenuItem(Base):
     __tablename__ = "menuitem"
@@ -76,7 +73,7 @@ class MenuItem(Base):
 class CustomerOrder(Base):
     __tablename__ = "customer_orders"
 
-    order_id = Column(Integer, ForeignKey('orders.id'), nullable=False)
+    order_id = Column(Integer, ForeignKey('orders.order_id'), nullable=False)
     menu_item = Column(String(50), ForeignKey('menuitem.name'), nullable=False)
     item_quant = Column(Integer, nullable=False)
 
@@ -183,10 +180,10 @@ class OrderUpdate(Base):
     __tablename__ = "order_update"
 
     trans_id = Column(Integer, ForeignKey('transactions.trans_id'), primary_key=True)
-    order_id = Column(Integer, ForeignKey('orders.id'), nullable=False)
+    order_id = Column(Integer, ForeignKey('orders.order_id'), nullable=False)
 
 class RefillUpdate(Base):
-    __tablename__ = "refill_update"
+    __tablename__ = "refil_update"
 
     trans_id = Column(Integer, ForeignKey('transactions.trans_id'), primary_key=True)
     refill_id = Column(Integer, ForeignKey('refill.refill_id'), nullable=False)

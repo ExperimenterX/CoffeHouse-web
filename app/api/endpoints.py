@@ -41,7 +41,9 @@ async def get_managers_from_db():
 # remove employee from db
 @router.delete("/baristas/{ssn}")
 async def remove_employee_from_db(ssn: str):
-    return fire_employee(ssn.model_dump())
+    print(f"Removing employee with SSN: {ssn}")
+    print(f"SSN type: {type(ssn)}")
+    return fire_employee(ssn)
 
 @router.put("/baristas/{ssn}")
 async def update_employee(employee_data: Employee):
