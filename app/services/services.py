@@ -9,7 +9,7 @@ from app.db.queries import (
 import re
 from fastapi import HTTPException
 from app.db.schemas.schemas import OrderItem
-from datetime import time
+from datetime import time,datetime
 # from app.db import dbclient
 
 class ServiceError(Exception):
@@ -436,10 +436,9 @@ def run_sales_report(report_params):
     Generate a sales report for a given date range.
     """
     try:
-        # break report_params into start_date, end_date, and isVerbose
-        start_date = report_params['start_date']
-        end_date = report_params['end_date']
-        isVerbose = report_params['isVerbose']
+        start_date = report_params.get('start_date')
+        end_date = report_params.get('end_date')
+        is_verbose = report_params.get('isVerbose')
 
         # Validate date formats
         date_pattern = r'^\d{4}-\d{2}-\d{2}$'
@@ -453,17 +452,17 @@ def run_sales_report(report_params):
             raise ServiceError("start_date must be less than or equal to end_date.")
 
         # Validate isVerbose format
-        if not isinstance(isVerbose, bool):
+        if not isinstance(is_verbose, bool):
             raise ServiceError("Invalid isVerbose format. isVerbose must be a boolean value")
 
-        report = sales_report(start_date, end_date, isVerbose)
+        report = sales_report(start_date, end_date, is_verbose)
 
         print(f"Generated sales report from {start_date} to {end_date}: ", report)
         return report
     except ServiceError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail="An unexpected error occurred: " + str(e))
+        raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {str(e)}")
 
 ###################################################
 # refill_report(start_date, end_date, isVerbose=True)
@@ -600,7 +599,7 @@ def place_customer_orders(order_data):
             raise ServiceError("Invalid SSN format. Expected format: XXX-XX-XXXX")
 
         # validate payment_method format
-        if payment_method not in ["Cash", "Card"]:
+        if payment_method not in ["Cash", "Credit_card", "Debit_card"]:
             raise ServiceError("Invalid payment_method format. Expected 'Cash' or 'Card'")
 
         # print(f"Placing customer orders: {order_info}")
