@@ -48,3 +48,6 @@ build/
 
 # Mac files
 *.DS_Store
+
+# Keep the placeholder template
+!.env.example
